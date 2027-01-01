@@ -132,7 +132,7 @@
   </div>
   {#if !frame}<p>{t.dashboard.loading}</p>
   {:else if frame.error}<p>{t.dashboard.retry}</p>
-  {:else if tab === 0}<MapView {rows} {select} />
+  {:else if tab === 0}<MapView {rows} {select} filterKey={filter + "/" + query} />
   {:else}{#key tab}<Table {rows} ports={tab === 1} {select} />{/key}{/if}
 </main>
 <footer class="flex items-center justify-between px-6 text-zinc-500 text-xs">

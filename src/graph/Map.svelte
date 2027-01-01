@@ -4,169 +4,216 @@
     Monitor,
     Globe,
     Server,
-    Box,
-    Blocks,
-    Terminal,
-    Radio,
-    ChevronLeft,
-    ChevronRight,
     Shield,
     Gamepad2,
     Music,
     MessageCircle,
+    ArrowDownLeft,
+    ArrowUpRight,
+    Activity,
   } from "@lucide/svelte"
-  import { gsap } from "gsap"
-  import { onMount } from "svelte"
+  import { fade } from "svelte/transition"
   import { groups, rate } from "../utils/network"
   import { network } from "../stores/network.svelte"
   import type { Row, Selection } from "../types"
-  import { curve, layout } from "./layout"
+  import { smoothGrid } from "./motion.svelte"
+  import { curve, arrange, layout, grid } from "./layout"
+  import { incoming, outgoing } from "./streams"
   import { createParticles } from "./particles"
-  let { rows, select }: { rows: Row[]; select: (s: Selection) => void } = $props()
+
+  let {
+    rows,
+    select,
+    filterKey,
+  }: { rows: Row[]; select: (s: Selection) => void; filterKey: string } = $props()
   let width = $state(0),
     height = $state(0),
-    page = $state(0)
-  let apps = $derived(groups(rows)),
-    pages = $derived(Math.ceil(apps.length / 6))
-  let current = $derived(Math.min(page, Math.max(0, pages - 1)))
-  let graph = $derived(layout(apps.slice(current * 6, current * 6 + 6), width, height))
-  let canvas: HTMLDivElement
+    scroll = $state(0),
+    onlyActive = $state(false)
+  const live = $derived(!!network.frame?.live)
+  const apps = $derived(groups(rows).filter((a) => !live || !onlyActive || a.down + a.up > 0))
+  const order = $derived.by(() => {
+    void filterKey
+    void onlyActive
+    return arrange()
+  })
+  const items = $derived(order(apps))
+
+  let field: HTMLDivElement, canvas: HTMLDivElement
   let particles = $state.raw<Awaited<ReturnType<typeof createParticles>>>()
-  let motion = $state(!matchMedia("(prefers-reduced-motion: reduce)").matches)
-  let active = $derived(motion && !network.paused && !network.hidden)
-  let flowing = $derived(graph.edges.some((e) => e.up + e.down > 0))
-  let fallback = $state(false)
-  onMount(() => {
-    let closed = false
-    if (network.frame?.live && motion)
-      createParticles(canvas, () => graph.edges)
-        .then((p) => {
-          if (closed) p.destroy()
-          else particles = p
-        })
-        .catch(() => (fallback = true))
-    return () => {
-      closed = true
-      particles?.destroy()
-    }
+  const motion = matchMedia("(prefers-reduced-motion: reduce)")
+  let reduce = $state(motion.matches)
+  const active = $derived(!reduce && !network.paused && !network.hidden)
+  const positions = smoothGrid(
+    () => grid(items, height),
+    () => active,
+  )
+  const graph = $derived(layout(items, width, height, scroll, positions()))
+  const duration = $derived(active ? 240 : 0)
+  $effect(() => {
+    const change = () => (reduce = motion.matches)
+    motion.addEventListener("change", change)
+    return () => motion.removeEventListener("change", change)
   })
   $effect(() => {
-    particles?.toggle(active && flowing)
+    void filterKey
+    void onlyActive
+    field.scrollTop = 0
   })
-  function appear(node: Element) {
-    if (!active) return
-    const tween = gsap.fromTo(
-      node,
-      { opacity: 0 },
-      { opacity: 1, duration: 0.45, ease: "power2.out" },
-    )
+  $effect(() => {
+    if (!live || reduce) return
+    let closed = false
+    let instance: typeof particles
+    createParticles(canvas).then((p) => {
+      if (closed) p.destroy()
+      else particles = instance = p
+    })
     return () => {
-      tween.kill()
+      closed = true
+      particles = undefined
+      instance?.destroy()
     }
+  })
+  // Don't continue emitting from the last rate if Windows stops sending samples.
+  let stale = $state(false)
+  $effect(() => {
+    if (!live || !active) return
+    void network.frame
+    stale = false
+    const timeout = setTimeout(() => (stale = true), 2500)
+    return () => clearTimeout(timeout)
+  })
+  $effect(() => particles?.update(graph.routes, active, stale, width, height, scroll))
+  function depart(node: Element) {
+    // Scrolling only clips the viewport. Never leave a ghost of a clipped card.
+    const rect = node.getBoundingClientRect()
+    const bounds = field.getBoundingClientRect()
+    const inside =
+      rect.top >= bounds.top && rect.bottom <= bounds.bottom && rect.right <= bounds.right
+    return fade(node, { duration: active && inside ? 190 : 0 })
   }
-  function icon(name: string, i: number) {
+  function icon(name: string) {
     if (/chrome|firefox|edge|opera|brave/i.test(name)) return Globe
     if (/java|steam|game/i.test(name)) return Gamepad2
     if (/discord|teams|slack/i.test(name)) return MessageCircle
     if (/spotify/i.test(name)) return Music
     if (/system|svchost/i.test(name)) return Shield
-    return [Blocks, Box, Terminal, Radio, Server, Globe][i]
+    return Server
   }
 </script>
 
-<div class="field" bind:clientWidth={width} bind:clientHeight={height}>
-  <svg class="absolute inset-0 size-full" aria-hidden="true">
-    {#each graph.edges as edge (edge.id)}
-      <g {@attach appear}>
-        <path d={curve(edge)} fill="none" stroke={edge.color} stroke-width="5" opacity=".055" />
-        <path d={curve(edge)} fill="none" stroke={edge.color} stroke-width="1.45" opacity=".68" />
-        {#if fallback && active && (edge.up || edge.down)}
-          <path
-            d={curve(edge)}
-            class="flow"
-            stroke={edge.color}
-            fill="none"
-            stroke-width="3"
-            stroke-dasharray="3 33"
-          />
-        {/if}
-      </g>
-    {/each}
-  </svg>
-  <div class="absolute inset-0 pointer-events-none" bind:this={canvas}></div>
-  {#each graph.nodes.map( (node, i) => ({ node, a: node.app, Icon: icon(node.app.name, i) }) ) as { node, a, Icon } (a.name)}
-    <button
-      class="node"
-      {@attach appear}
-      style:left={node.x + "px"}
-      style:top={node.y + "px"}
-      style:--c={node.color}
-      onclick={() => select({ kind: "app", name: a.name })}
-      title={a.name +
-        " · " +
-        count(t.common.connectionsCount, a.connections) +
-        " · " +
-        count(t.common.portsCount, a.ports)}
-    >
-      <span class={["glyph", { pulse: active && a.up + a.down > 0 }]}><Icon size={19} /></span>
-      <span class="min-w-0">
-        <b class="truncate block">{a.name}</b>
-        <small>
-          {network.frame?.live && width < 1110
-            ? rate(a.down + a.up, true)
-            : a.connections
-              ? format(t.dashboard.shortConnections, { count: a.connections })
-              : count(t.common.portsCount, a.ports)}{network.frame?.live && width >= 1110
-            ? " · " + rate(a.down + a.up, true)
-            : ""}
-        </small>
-      </span>
-    </button>
-    {#each node.ends as e (e.id)}
-      <button
-        {@attach appear}
-        class={["end", { left: node.side < 0 }]}
-        style:--c={node.color}
-        style:left={e.x + "px"}
-        style:top={e.y + "px"}
-        title={e.label}
-        onclick={() =>
-          e.rows.length === 1
-            ? select({ kind: "socket", row: e.row })
-            : select({ kind: "app", name: a.name })}
-      >
-        <i></i><span class="truncate">{e.label}</span>
-      </button>
-    {/each}
-  {/each}
-  {#if apps.length}
-    <button class="hub" onclick={() => select({ kind: "pc" })}>
-      <Monitor size={27} /><b>{t.common.pc}</b>
-    </button>
-  {:else}<div class="grid place-content-center h-full text-zinc-400">
-      {t.common.empty}
-    </div>{/if}
+<div
+  class="field"
+  bind:this={field}
+  bind:clientWidth={width}
+  bind:clientHeight={height}
+  onscroll={() => (scroll = field.scrollTop)}
+>
+  <div style:height={graph.size + "px"}>
+    <div class="viewport" style:height={height + "px"}>
+      <svg class="absolute inset-0 size-full" aria-hidden="true">
+        {#each graph.nodes as node (node.app.name)}
+          <g in:fade={{ duration }} out:depart stroke={node.color} fill="none" stroke-width="1.4">
+            <path
+              d={curve(graph.center, node)}
+              opacity={node.app.up + node.app.down ? 0.64 : 0.29}
+            />
+            {#each node.ends as e (e.id)}
+              <path
+                in:fade={{ duration }}
+                out:depart
+                d={curve(node, e)}
+                opacity={e.up + e.down ? 0.7 : 0.32}
+              />
+            {/each}
+          </g>
+        {/each}
+      </svg>
+      <div
+        class={["absolute inset-0 pointer-events-none", { invisible: !active }]}
+        bind:this={canvas}
+      ></div>
+      {#each graph.nodes.map( (node) => ({ node, a: node.app, Icon: icon(node.app.name) }) ) as { node, a, Icon } (a.name)}
+        <button
+          class="node"
+          in:fade={{ duration }}
+          out:depart
+          style:left={node.x + "px"}
+          style:top={node.y + "px"}
+          style:--c={node.color}
+          onclick={() => select({ kind: "app", name: a.name })}
+          title={a.name +
+            " · " +
+            count(t.common.connectionsCount, a.connections) +
+            " · " +
+            count(t.common.portsCount, a.ports)}
+        >
+          <span class={["glyph", { pulse: active && !stale && a.up + a.down > 0 }]}>
+            <Icon size={18} />
+          </span>
+          <span class="min-w-0">
+            <b class="truncate block">{a.name}</b>
+            {#if live && !stale}
+              <small style:color={a.down ? incoming : undefined}>↓ {rate(a.down, true)}</small>
+              <small style:color={a.up ? outgoing : undefined}>↑ {rate(a.up, true)}</small>
+            {:else}
+              <small>
+                {a.connections
+                  ? format(t.dashboard.shortConnections, { count: a.connections })
+                  : count(t.common.portsCount, a.ports)}
+              </small>
+            {/if}
+          </span>
+        </button>
+        {#each node.ends as e (e.id)}
+          <button
+            in:fade={{ duration }}
+            out:depart
+            class={["end", { left: node.side < 0 }]}
+            style:--c={node.color}
+            style:left={e.x + "px"}
+            style:top={e.y + "px"}
+            title={e.label +
+              (live ? " · ↓ " + rate(e.down, true) + " · ↑ " + rate(e.up, true) : "")}
+            onclick={() =>
+              e.rows.length === 1
+                ? select({ kind: "socket", row: e.rows[0] })
+                : select({ kind: "app", name: a.name })}
+          >
+            <i></i><span class="truncate">{e.label}</span>
+          </button>
+        {/each}
+      {/each}
+      {#if apps.length}
+        <button class="hub" onclick={() => select({ kind: "pc" })}>
+          <Monitor size={27} /><b>{t.common.pc}</b>
+        </button>
+      {:else}<div class="grid place-content-center h-full text-zinc-400">{t.common.empty}</div>{/if}
+    </div>
+  </div>
 </div>
 <footer>
   <span class="flex items-center gap-2">
-    <span class="size-2 rounded-sm bg-zinc-500"></span>{t.dashboard.apps}
-    <span class="ml-4 size-2 rounded-full border border-zinc-400"></span>{t.dashboard.endpoints}
+    {t.dashboard.apps} · {apps.length}
+    {#if graph.size > height}<span class="text-zinc-500 ml-2">{t.dashboard.scroll}</span>{/if}
   </span>
-  {#if pages > 1}<div class="flex items-center gap-3">
-      <button title={t.dashboard.previous} disabled={!current} onclick={() => (page = current - 1)}>
-        <ChevronLeft size={17} />
-      </button>{format(t.dashboard.page, {
-        first: current * 6 + 1,
-        last: Math.min(current * 6 + 6, apps.length),
-        total: apps.length,
-      })}<button
-        title={t.dashboard.next}
-        disabled={current >= pages - 1}
-        onclick={() => (page = current + 1)}
-      >
-        <ChevronRight size={17} />
-      </button>
-    </div>{/if}
+  {#if live}
+    <span class="flex gap-5" title={t.dashboard.flowHelp}>
+      <span class="flex gap-1 items-center" style:color={incoming}>
+        <ArrowDownLeft size={15} />{t.common.down}
+      </span>
+      <span class="flex gap-1 items-center" style:color={outgoing}>
+        <ArrowUpRight size={15} />{t.common.up}
+      </span>
+    </span>
+    <button
+      class="flex gap-2 items-center"
+      aria-pressed={onlyActive}
+      onclick={() => (onlyActive = !onlyActive)}
+    >
+      <Activity size={14} />{t.dashboard.activeOnly}
+    </button>
+  {:else}<span>{t.dashboard.unavailable}</span>{/if}
 </footer>
 
 <style>
@@ -189,9 +236,10 @@
       border-color 0.2s;
   }
   .node {
-    gap: 10px;
-    width: clamp(148px, 15vw, 204px);
-    padding: 11px;
+    gap: 7px;
+    width: clamp(140px, 14.6vw, 204px);
+    padding: 9px;
+    height: 74px;
     text-align: left;
     background: #141417;
     border: 1px solid #323238;
@@ -205,7 +253,7 @@
   .glyph {
     display: grid;
     place-items: center;
-    min-width: 34px;
+    min-width: 30px;
     height: 34px;
     border-radius: 9px;
     color: var(--c);
@@ -225,10 +273,10 @@
   }
   .end {
     font-size: 12px;
-    gap: 10px;
+    gap: 7px;
     color: #c7c7cf;
     translate: -5px -50%;
-    max-width: 13%;
+    max-width: 14.6%;
     height: 28px;
     font-variant-numeric: tabular-nums;
   }
@@ -287,20 +335,58 @@
     border: 1px solid #303035;
     border-radius: 6px;
   }
+  .glyph {
+    transition: box-shadow 0.45s;
+  }
   .pulse {
-    animation: pulse 1.4s infinite alternate;
+    box-shadow: 0 0 15px color-mix(in srgb, var(--c) 22%, transparent);
+    animation: pulse 1.4s ease-in-out infinite alternate;
   }
   @keyframes pulse {
     to {
       box-shadow: 0 0 13px color-mix(in srgb, var(--c) 28%, transparent);
     }
   }
-  .flow {
-    animation: move 1s linear infinite;
+  .field {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overflow-anchor: none;
+    scrollbar-width: thin;
   }
-  @keyframes move {
-    to {
-      stroke-dashoffset: -36;
+  .viewport {
+    position: sticky;
+    top: 0;
+    overflow: hidden;
+  }
+  .node:focus-visible,
+  .end:focus-visible {
+    outline: 2px solid var(--c);
+  }
+  footer {
+    flex: none;
+  }
+  footer button {
+    padding: 5px 10px;
+  }
+  footer button[aria-pressed="true"] {
+    color: #70edbd;
+    background: #152a23;
+    border-color: #2b654f;
+  }
+  path {
+    transition: opacity 0.35s;
+  }
+  @media (max-width: 1000px) {
+    .end {
+      font-size: 11px;
+    }
+    .node {
+      font-size: 12px;
+    }
+    .hub {
+      width: 80px;
+      height: 80px;
     }
   }
 </style>

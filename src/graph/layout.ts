@@ -1,43 +1,113 @@
 import type { Row } from "../types"
-import { groups, key, totals } from "../utils/network"
+import { groups, totals } from "../utils/network"
+import { format, t } from "../locales"
+
 const colors = ["#ae97ff", "#56dbad", "#65baff", "#f8b171", "#ef8abb", "#81d6ed"]
+type App = ReturnType<typeof groups>[number]
 export type Point = { x: number; y: number }
-export type Edge = { from: Point; to: Point; color: string; id: string; down: number; up: number }
-export function curve({ from: a, to: b }: Edge) {
+export type Route = { id: string; center: Point; app: Point; end: Point; down: number; up: number }
+
+export function curve(a: Point, b: Point) {
   const x = (a.x + b.x) / 2
   return `M${a.x} ${a.y} C${x} ${a.y},${x} ${b.y},${b.x} ${b.y}`
 }
-export function layout(apps: ReturnType<typeof groups>, w: number, h: number) {
-  const edges: Edge[] = []
-  const center = { x: w / 2, y: h / 2 }
-  const nodes = apps.map((app, i) => {
-    const side = i % 2 ? 1 : -1
-    const count = Math.ceil((apps.length - (i % 2)) / 2)
-    const y = h * ((Math.floor(i / 2) + 0.5) / count)
-    const x = center.x + side * w * 0.202
-    const color = colors[i]
-    const pos = { x, y }
-    edges.push({ id: app.name, from: center, to: pos, color, down: app.down, up: app.up })
-    const peers = new Map<string, Row[]>()
-    for (const r of app.items) {
-      const label = r.peer ?? (r.service ?? (r.udp ? "UDP" : "TCP")) + " · " + r.port
-      if (!peers.has(label)) peers.set(label, [])
-      peers.get(label)!.push(r)
-    }
-    const all = [...peers.entries()].sort(
-      (a, b) => Number(!!b[1][0].peer) - Number(!!a[1][0].peer) || b[1].length - a[1].length,
-    )
-    const limit = h / count > 146 ? 3 : 2
-    const ends = all.slice(0, limit).map(([label, rows], j) => {
-      const row = rows[0]
-      const end = {
-        x: center.x + side * w * 0.364,
-        y: y + (j - (Math.min(limit, all.length) - 1) / 2) * Math.min(48, (h / count) * 0.29),
+
+// Reuse empty slots before growing the map. A change in rate never moves an app.
+export function arrange() {
+  const slots = new Map<string, number>()
+  const peers = new Map<string, string[]>()
+  return (apps: App[]) => {
+    const names = new Set(apps.map((a) => a.name))
+    for (const name of slots.keys())
+      if (!names.has(name)) {
+        slots.delete(name)
+        peers.delete(name)
       }
-      edges.push({ id: key(row), from: pos, to: end, color, ...totals(rows) })
-      return { ...end, label, row, rows, id: key(row) }
+    const used = new Set(slots.values())
+    let free = 0
+    const sorted = apps.slice().sort((a, b) => b.down + b.up - a.down - a.up)
+    const result = sorted.map((app) => {
+      if (!slots.has(app.name)) {
+        while (used.has(free)) free++
+        slots.set(app.name, free++)
+      }
+      const slot = slots.get(app.name)!
+      const byPeer = new Map<string, Row[]>()
+      for (const r of app.items) {
+        const label = r.peer ?? (r.service ?? (r.udp ? "UDP" : "TCP")) + " · " + r.port
+        if (!byPeer.has(label)) byPeer.set(label, [])
+        byPeer.get(label)!.push(r)
+      }
+      const previous = peers.get(app.name) ?? []
+      const ends = [...byPeer].map(([label, rows]) => ({
+        label,
+        key: label,
+        rows,
+        ...totals(rows),
+      }))
+      ends.sort((a, b) => {
+        const ai = previous.indexOf(a.label),
+          bi = previous.indexOf(b.label)
+        if (ai >= 0 || bi >= 0) return (ai < 0 ? 3 : ai) - (bi < 0 ? 3 : bi)
+        return b.down + b.up - a.down - a.up || Number(!!b.rows[0].peer) - Number(!!a.rows[0].peer)
+      })
+      if (ends.length > 3) {
+        const more = ends.splice(2)
+        const rows = more.flatMap((e) => e.rows)
+        ends.push({
+          key: "*",
+          label: format(t.dashboard.more, { count: more.length }),
+          rows,
+          ...totals(rows),
+        })
+      }
+      const keys = ends.map((e) => e.key)
+      const positions = previous.map((key) => (keys.includes(key) ? key : ""))
+      for (const key of keys) {
+        if (positions.includes(key)) continue
+        const vacant = positions.indexOf("")
+        if (vacant >= 0) positions[vacant] = key
+        else positions.push(key)
+      }
+      peers.set(app.name, positions)
+      return { app, slot, ends: ends.map((e) => ({ ...e, index: positions.indexOf(e.key) })) }
     })
-    return { ...pos, side, app, color, ends }
+    return result.sort((a, b) => a.slot - b.slot)
+  }
+}
+
+type Items = ReturnType<ReturnType<typeof arrange>>
+
+export function grid(items: Items, h: number) {
+  const lanes = [...new Set(items.map((item) => Math.floor(item.slot / 2)))]
+  const capacity = Math.max(1, Math.floor(h / 104))
+  const step = h / Math.min(capacity, Math.max(1, lanes.length))
+  const size = Math.max(h, lanes.length * step)
+  return { size, positions: new Map(lanes.map((lane, i) => [lane, (i + 0.5) * step])) }
+}
+
+export function layout(
+  items: Items,
+  w: number,
+  h: number,
+  scroll: number,
+  { size, positions } = grid(items, h),
+) {
+  const center = { x: w / 2, y: h / 2 }
+  const routes: Route[] = []
+  const nodes = items.flatMap(({ slot, app, ends }) => {
+    const y = positions.get(Math.floor(slot / 2))! - Math.min(scroll, size - h)
+    if (y < -47 || y > h + 47) return []
+    const side = slot % 2 ? 1 : -1
+    const pos = { x: center.x + side * w * 0.201, y }
+    const color = colors[slot % colors.length]
+    const branches = ends.map((e) => {
+      const end = { x: center.x + side * w * 0.35, y: y + [0, -33, 33][e.index] }
+      const id = app.name + "/" + e.key
+      routes.push({ id, center, app: pos, end, down: e.down, up: e.up })
+      return { ...end, ...e, id }
+    })
+    return [{ ...pos, app, slot, side, color, ends: branches }]
   })
-  return { nodes, edges }
+  return { nodes, center, routes, size }
 }

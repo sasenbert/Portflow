@@ -1,7 +1,8 @@
-import type { Edge } from "./layout"
+import type { Route } from "./layout"
 import type { Sprite } from "pixi.js"
+import { streams, type Draw } from "./streams"
 
-export async function createParticles(host: HTMLElement, getEdges: () => Edge[]) {
+async function renderer(host: HTMLElement) {
   const { Application, Graphics, Sprite } = await import("pixi.js")
   const app = new Application()
   await app.init({
@@ -13,68 +14,116 @@ export async function createParticles(host: HTMLElement, getEdges: () => Edge[])
   })
   host.appendChild(app.canvas)
   const shape = new Graphics()
-    .circle(5, 5, 5)
+    .ellipse(9, 5, 9, 5)
     .fill({ color: 0xffffff, alpha: 0.14 })
-    .circle(5, 5, 2)
+    .roundRect(3, 3.2, 10, 3.6, 2)
     .fill(0xffffff)
   const texture = app.renderer.generateTexture({ target: shape, resolution: 2 })
   shape.destroy()
   const pool: Sprite[] = []
-  const phases = new Map<string, number>()
-  let edges: Edge[] = []
-  function draw(index: number, x: number, y: number, color: string) {
-    if (!pool[index]) {
-      const dot = new Sprite(texture)
+  let used = 0
+  const draw: Draw = (x, y, color, alpha, angle) => {
+    if (!pool[used]) {
+      const dot = app.stage.addChild(new Sprite(texture))
       dot.anchor.set(0.5)
-      pool.push(app.stage.addChild(dot))
+      pool.push(dot)
     }
-    const dot = pool[index]
+    const dot = pool[used++]
     dot.visible = true
-    dot.tint = color
     dot.position.set(x, y)
+    dot.rotation = angle
+    dot.tint = color
+    dot.alpha = alpha
   }
-  app.ticker.maxFPS = 60
-  app.ticker.add((ticker) => {
-    const current = getEdges()
-    if (current !== edges) {
-      edges = current
-      const valid = new Set(edges.flatMap((e) => ["+" + e.id, "-" + e.id]))
-      for (const id of phases.keys()) if (!valid.has(id)) phases.delete(id)
-    }
-    let used = 0
-    for (const edge of edges) {
-      const { from: a, to: b, color } = edge
-      for (const sign of [-1, 1]) {
-        const bytes = sign === 1 ? edge.up : edge.down
-        if (!bytes) continue
-        const power = Math.log10(1 + bytes)
-        const n = Math.min(12, Math.ceil(power * 1.35))
-        const id = (sign === 1 ? "+" : "-") + edge.id
-        const phase = ((phases.get(id) ?? 0) + (ticker.deltaMS / 1000) * (0.13 + power * 0.055)) % 1
-        phases.set(id, phase)
-        for (let i = 0; i < n; i++) {
-          let t = (phase + i / n) % 1
-          if (sign === -1) t = 1 - t
-          const x = a.x + (b.x - a.x) * t * (1.5 - 1.5 * t + t * t)
-          const y = a.y + (b.y - a.y) * t * t * (3 - 2 * t) + sign * 2
-          draw(used++, x, y, color)
-        }
-      }
-    }
-    for (let i = used; i < pool.length; i++) pool[i].visible = false
-  })
   return {
-    toggle(on: boolean) {
-      if (on) app.start()
-      else {
-        app.stop()
-        for (const dot of pool) dot.visible = false
-        app.render()
-      }
+    draw,
+    render() {
+      for (let i = used; i < pool.length; i++) pool[i].visible = false
+      used = 0
+      app.render()
     },
     destroy() {
       app.destroy(true, { children: true })
       texture.destroy(true)
+    },
+  }
+}
+
+function fallback(host: HTMLElement) {
+  const canvas = document.createElement("canvas")
+  const ctx = canvas.getContext("2d")!
+  host.appendChild(canvas)
+  let clear = true
+  function reset() {
+    if (canvas.width !== host.clientWidth) canvas.width = host.clientWidth
+    if (canvas.height !== host.clientHeight) canvas.height = host.clientHeight
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+  }
+  const draw: Draw = (x, y, color, alpha, angle) => {
+    if (clear) {
+      reset()
+      clear = false
+    }
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.ellipse(x, y, 5, 2, angle, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  return {
+    draw,
+    render() {
+      if (clear) reset()
+      clear = true
+    },
+    destroy() {
+      canvas.remove()
+    },
+  }
+}
+
+export async function createParticles(host: HTMLElement) {
+  const view = await renderer(host).catch(() => fallback(host))
+  const flow = streams()
+  let lastWidth = 0,
+    lastHeight = 0,
+    lastScroll = 0
+  let frame = 0,
+    last = 0
+  function tick(now: number) {
+    const dt = now - last
+    if (dt < 15) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
+    last = now
+    const more = flow.step(Math.min(dt, 60) / 1000, view.draw)
+    view.render()
+    frame = more ? requestAnimationFrame(tick) : 0
+  }
+  function stop() {
+    cancelAnimationFrame(frame)
+    frame = 0
+  }
+  return {
+    update(routes: Route[], active: boolean, stale: boolean, w: number, h: number, scroll: number) {
+      if (!active) {
+        stop()
+        return
+      }
+      const moved = w !== lastWidth || h !== lastHeight || scroll !== lastScroll
+      lastWidth = w
+      lastHeight = h
+      lastScroll = scroll
+      flow.sync(stale ? routes.map((route) => ({ ...route, up: 0, down: 0 })) : routes, moved)
+      if (!frame) {
+        last = performance.now()
+        frame = requestAnimationFrame(tick)
+      }
+    },
+    destroy() {
+      stop()
+      view.destroy()
     },
   }
 }

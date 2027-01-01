@@ -8,7 +8,7 @@ Run `Portflow.exe` directly to skip installation. In-app updates run the install
 
 ## Using Portflow
 
-- **Network map** groups connections by app. Select a node for details or press **Ctrl+F** to search by app, address, service, PID or port.
+- **Network map** groups connections by app. Green particles move toward your PC for downloads and orange particles move outward for uploads. Their speed and frequency reflect sampled byte rates. Select **Active only** to hide idle apps, click a node for details or press **Ctrl+F** to search.
 - **Ports** lists TCP listeners and bound UDP sockets. Service names are estimates based on port numbers.
 - **Traffic** requires administrator privileges. Exit Portflow from the tray and run it as administrator to see transfer rates and recent UDP endpoints.
 - **Alerts** keep working when you close the window. Enable desktop notifications or quit Portflow from the tray menu.
