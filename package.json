@@ -1,0 +1,47 @@
+{
+  "name": "portflow",
+  "productName": "Portflow",
+  "projectUrl": "https://tenkayro.de/github/Portflow",
+  "version": "1.0.0",
+  "author": "sasenbert",
+  "homepage": "https://tenkayro.de",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tauri dev",
+    "dev": "vite",
+    "build": "vite build",
+    "release": "bun scripts/release/index.ts",
+    "release:local": "bun scripts/release/index.ts --local",
+    "build:setup": "tauri build --bundles nsis",
+    "check": "svelte-check --tsconfig tsconfig.json && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --release --manifest-path src-tauri/Cargo.toml -- -D warnings && cargo test --release --manifest-path src-tauri/Cargo.toml",
+    "test:etw": "cargo test --release --manifest-path src-tauri/Cargo.toml udp_etw_loopback -- --ignored",
+    "clean": "cargo clean --manifest-path src-tauri/Cargo.toml && rm -rf dist src-tauri/gen"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^6.0.2",
+    "@lucide/svelte": "^1.98.0",
+    "@tauri-apps/api": "^2.13.0",
+    "clsx": "^2.1.1",
+    "gsap": "^3.15.1",
+    "pixi.js": "^8.24.0",
+    "svelte": "^5.64.0",
+    "tailwind-merge": "^3.7.3",
+    "tailwind-variants": "^4.2.2"
+  },
+  "devDependencies": {
+    "@clack/prompts": "^1.9.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/bun": "^1.5.0",
+    "@types/semver": "^7.8.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "semver": "^7.8.6",
+    "svelte-check": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "6",
+    "vite": "^8.4.6"
+  }
+}

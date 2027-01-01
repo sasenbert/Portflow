@@ -1,0 +1,32 @@
+# Portflow
+
+[**Download for Windows 11 · x64**](https://tenkayro.de/github/Portflow/releases/latest/download/Portflow-Setup.exe) · [All releases](https://tenkayro.de/github/Portflow/releases)
+
+Portflow shows which apps are listening on your PC, who they’re connected to, and how much data they transfer. Search for a port like `25565` to find your Minecraft server, then select it to inspect each remote connection.
+
+## Using Portflow
+
+- **Network map** groups connections by app. Select a node for details or press **Ctrl+F** to search by app, address, service, PID or port.
+- **Ports** lists TCP listeners and bound UDP sockets. Service names are estimates based on port numbers.
+- **Traffic** requires administrator privileges. Exit Portflow from the tray and run it as administrator to see transfer rates and recent UDP endpoints.
+- **Alerts** keep working when you close the window. Enable desktop notifications or quit Portflow from the tray menu.
+
+Portflow reads network metadata locally and never inspects packet contents. While the window is open, Portflow checks GitHub Releases in the background every six hours. It retries quietly after connection failures. The GitHub username comes from a public Gist. If the Gist is unavailable, it uses the last valid username saved on this PC. Open **About Portflow** to check manually or install an update. Portflow verifies the download, closes, and reopens after setup.
+
+## Build from source
+
+Install Bun, Node.js LTS, stable Rust for Windows MSVC, Visual Studio Build Tools with **Desktop development with C++**, the Windows SDK and WebView2.
+
+```powershell
+bun install --frozen-lockfile
+bun run start
+```
+
+Run `bun run check` for type checks, Clippy and tests. Use `bun run build:setup` to build an installer without publishing. For a fork, set your repository name and Gist API URL in `src-tauri/github.json` and replace the updater public key in `src-tauri/tauri.conf.json`. The Gist needs a file called `github.json` containing `{"username":"your-login"}`. Edit that file in place after a rename.
+
+## Releases
+
+With the signing key configured, `bun run release:local` builds and verifies the next major version locally, then restores the project version. `bun run release` publishes that version from a clean, synchronized `main` branch using the GitHub CLI. It pushes the version commit and tag, then uploads the installer and signature to GitHub Releases.
+
+[Project on GitHub](https://tenkayro.de/github/Portflow) · [sasenbert](https://tenkayro.de)
+

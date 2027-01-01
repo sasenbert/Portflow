@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@source "./";
+:root {
+  color-scheme: dark;
+  font:
+    13px/1.5 "Geist Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #f4f4f5;
+  user-select: none;
+  scrollbar-color: #434349 #101012;
+}
+#app {
+  display: grid;
+  grid-template-rows: 64px auto minmax(0, 1fr) 39px;
+  height: 100dvh;
+  overflow: hidden;
+}
+button {
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+button:hover {
+  color: white;
+}
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+button:focus-visible {
+  outline: 2px solid #62e6ae;
+  outline-offset: 2px;
+}
+header,
+nav,
+nav button,
+.brand,
+.status,
+.toolbar,
+label,
+.switch {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding: 0 25px;
+  border-bottom: 1px solid #27272a;
+}
+.brand {
+  font-size: 20px;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+  gap: 10px;
+  margin-right: clamp(28px, 5vw, 86px);
+}
+nav {
+  gap: 26px;
+  height: 100%;
+}
+nav button {
+  gap: 8px;
+  color: #9999a4;
+  height: 100%;
+  position: relative;
+  font-weight: 500;
+}
+.chosen {
+  color: #fafafa;
+}
+.chosen:after {
+  position: absolute;
+  content: "";
+  bottom: -1px;
+  height: 2px;
+  width: 100%;
+  background: #61e4ae;
+  border-radius: 4px;
+}
+.status {
+  color: #62e6ae;
+  gap: 7px;
+  margin-right: 12px;
+}
+i {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.status i {
+  box-shadow: 0 0 0 4px #62e6ae12;
+}
+.idle {
+  color: #c6c6d0;
+}
+.cn-button-size-icon {
+  width: 32px;
+  height: 32px;
+  color: #b9b9c1;
+  border-radius: 7px;
+}
+.cn-button:hover {
+  background: #222226;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 20px 22px 0;
+  background: #0d0d10;
+  border-radius: 15px;
+  border: 1px solid #28282d;
+  overflow: hidden;
+}
+.toolbar {
+  justify-content: space-between;
+  padding: 18px 22px 10px;
+}
+label,
+.switch {
+  border-radius: 8px;
+  background: #141417;
+  border: 1px solid #2c2c32;
+  color: #9999a4;
+}
+label {
+  gap: 10px;
+  padding: 0 10px;
+  height: 36px;
+  width: 330px;
+}
+input {
+  outline: none;
+  flex: 1;
+  color: white;
+}
+input::placeholder {
+  color: #91919b;
+}
+label:focus-within {
+  border-color: #57bd99;
+}
+kbd {
+  font: 11px "Geist Variable";
+  border: 1px solid #333339;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.switch {
+  padding: 3px;
+}
+.switch button {
+  padding: 5px 16px;
+  font-size: 12px;
+  border-radius: 5px;
+  font-weight: 500;
+}
+.selected {
+  background: #303035;
+  color: white;
+  box-shadow: 0 1px 3px #0005;
+}
+main > p {
+  margin: auto;
+  color: #aaaab4;
+}
+@media (max-width: 1000px) {
+  nav {
+    gap: 16px;
+  }
+  header {
+    padding: 0 16px;
+  }
+  .brand {
+    margin-right: 24px;
+  }
+  main {
+    margin: 12px 12px 0;
+  }
+}

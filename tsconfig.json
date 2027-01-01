@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowJs": true,
+    "types": ["vite/client", "bun"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src/**/*", "scripts/release/**/*.ts", "vite.config.ts"]
+}

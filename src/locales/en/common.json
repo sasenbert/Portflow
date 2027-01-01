@@ -1,0 +1,30 @@
+{
+  "pc": "This PC",
+  "connections": "Connections",
+  "ports": "Ports",
+  "openPorts": "Open ports",
+  "down": "Download",
+  "up": "Upload",
+  "empty": "No matching entries",
+  "close": "Close",
+  "details": "Details",
+  "alerts": "Alerts",
+  "pid": "PID",
+  "local": "Local",
+  "remote": "Remote endpoint",
+  "peers": "Remote endpoints",
+  "unknown": "Unknown service",
+  "connectionsCount": {
+    "one": "{count} connection",
+    "other": "{count} connections"
+  },
+  "portsCount": {
+    "one": "{count} port",
+    "other": "{count} ports"
+  },
+  "openCount": {
+    "one": "{count} open port",
+    "other": "{count} open ports"
+  },
+  "units": ["B/s", "kB/s", "MB/s", "GB/s"]
+}
