@@ -4,12 +4,22 @@
   import { t, format } from "../locales"
   import { update, checkUpdate, installUpdate } from "../stores/updates.svelte"
   const copy = t.updates
+  let seconds = $state(0)
+  $effect(() => {
+    const deadline = update.until
+    const refresh = () => (seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+    if (!refresh()) return
+    const timer = setInterval(() => {
+      if (!refresh()) clearInterval(timer)
+    }, 1000)
+    return () => clearInterval(timer)
+  })
 </script>
 
-<section aria-live="polite">
+<section>
   <strong>{copy.title}</strong>
   {#if update.status === "available"}
-    <p class="text-emerald-300">
+    <p role="status" class="text-emerald-300">
       {format(copy.available, { version: displayVersion(update.version) })}
     </p>
     <p>{copy.prompt}</p>
@@ -20,14 +30,17 @@
   {:else if update.status === "installing"}
     <p>{copy.installing}</p>
   {:else}
-    {#if update.status === "current"}<p>{copy.current}</p>{:else if update.status === "error"}<p>
+    {#if update.status === "current"}<p role="status">
+        {copy.current}
+      </p>{:else if update.status === "error"}<p>
         {update.error}
       </p>{/if}
-    <button disabled={update.status === "checking"} onclick={checkUpdate}>
+    {#if update.status === "cached"}<p>{copy.recheck}</p>{/if}
+    <button disabled={update.running || seconds > 0} onclick={checkUpdate}>
       <RefreshCw
         size={14}
-        class={update.status === "checking" ? "motion-safe:animate-spin" : ""}
-      />{update.status === "checking" ? copy.checking : copy.check}
+        class={update.running ? "motion-safe:animate-spin" : ""}
+      />{update.running ? copy.checking : seconds ? format(copy.cooldown, { seconds }) : copy.check}
     </button>
   {/if}
 </section>
@@ -61,7 +74,10 @@
     border-radius: 7px;
     margin-top: 12px;
   }
-  button:hover {
+  button:disabled {
+    opacity: 0.72;
+  }
+  button:hover:enabled {
     background: #283831;
   }
 </style>

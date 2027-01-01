@@ -1,5 +1,8 @@
 {
   "title": "Software updates",
+  "badge": "Update available · {version}",
+  "cooldown": "Check again in {seconds}s",
+  "recheck": "The update will be verified again before installation.",
   "check": "Check for updates",
   "checking": "Checking GitHub…",
   "current": "You’re up to date.",

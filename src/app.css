@@ -148,6 +148,22 @@ kbd {
   padding: 2px 4px;
   border-radius: 4px;
 }
+.update-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8ef1c6;
+  background: #142a22;
+  border: 1px solid #335c49;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-weight: 550;
+  margin-left: auto;
+  margin-right: 14px;
+}
+.update-link:hover {
+  background: #1b3c30;
+}
 .switch {
   padding: 3px;
 }

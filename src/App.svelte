@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { project } from "./config/project"
-  import { t } from "./locales"
-  import { onMount } from "svelte"
+  import { project, displayVersion } from "./config/project"
+  import { t, format } from "./locales"
+  import { onMount, untrack } from "svelte"
   import {
+    ArrowDownToLine,
     Activity,
     Share2,
     Rows3,
@@ -29,7 +30,7 @@
   })
   import { update, watchUpdates } from "./stores/updates.svelte"
   $effect(() => {
-    if (import.meta.env.PROD && !network.hidden) return watchUpdates()
+    if (import.meta.env.PROD && !network.hidden) return untrack(watchUpdates)
   })
   const tabs = [
     [t.dashboard.map, Share2],
@@ -103,12 +104,10 @@
     <Button
       size="icon"
       class="relative"
-      title={update.status === "available" ? t.updates.title : t.dashboard.about}
+      title={t.dashboard.about}
       onclick={() => select({ kind: "about" })}
     >
-      <Info size={17} />{#if update.status === "available"}<i
-          class="absolute top-1 right-1 text-emerald-300"
-        ></i>{/if}
+      <Info size={17} />
     </Button>
   </div>
 </header>
@@ -126,6 +125,13 @@
           <X size={15} />
         </button>{:else}<kbd>{t.dashboard.shortcut}</kbd>{/if}
     </label>
+    {#if update.status === "available" || update.status === "cached"}
+      <button class="update-link" title={t.updates.title} onclick={() => select({ kind: "about" })}>
+        <ArrowDownToLine size={15} />{format(t.updates.badge, {
+          version: displayVersion(update.version),
+        })}
+      </button>
+    {/if}
     <div class="switch">
       {#each ["all", "TCP", "UDP"] as option}<button
           class={{ selected: option === filter }}

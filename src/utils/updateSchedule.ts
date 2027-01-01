@@ -2,7 +2,7 @@ const minute = 60_000
 const interval = 360 * minute
 const retries = [1, 5, 15, 60]
 
-export function updateSchedule(check: () => void) {
+export function updateSchedule(check: () => void, blockedUntil: () => number) {
   let timer: number | undefined
   let active = false
   let failures = 0
@@ -15,7 +15,7 @@ export function updateSchedule(check: () => void) {
   function schedule() {
     pause()
     if (!active || !navigator.onLine) return
-    timer = window.setTimeout(check, Math.max(0, due - Date.now()))
+    timer = window.setTimeout(check, Math.max(0, Math.max(due, blockedUntil()) - Date.now()))
   }
 
   function reconnect() {
@@ -25,7 +25,7 @@ export function updateSchedule(check: () => void) {
 
   function start() {
     active = true
-    if (!due || due <= Date.now()) due = Date.now() + 10_000
+    if (!due || due <= Date.now()) due = Date.now() + 1000
     window.addEventListener("online", reconnect)
     window.addEventListener("offline", pause)
     schedule()

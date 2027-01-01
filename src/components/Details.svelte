@@ -57,8 +57,8 @@
       {t.details.repository} ↗
     </button>
     {#if linkError}<p role="alert">{t.details.openError}</p>{/if}
-    <AdminAccess settings />
     <Updates />
+    <AdminAccess settings />
     <h3>{t.details.traffic}</h3>
     <p>
       {t.details.trafficHelp}

@@ -13,7 +13,7 @@ Run `Portflow.exe` directly to skip installation. In-app updates run the install
 - **Traffic** requires administrator privileges. Select **Restart as administrator** in the status bar to see transfer rates and recent UDP endpoints. The installer preselects the option to request administrator access at startup. Change it in **About Portflow**. Declining the Windows prompt keeps basic monitoring available.
 - **Alerts** keep working when you close the window. Enable desktop notifications or quit Portflow from the tray menu.
 
-Portflow reads network metadata locally and never inspects packet contents. While the window is open, Portflow checks GitHub Releases in the background every six hours. It retries quietly after connection failures. Portflow looks up the current GitHub username by account ID. If the lookup fails, it tries the last verified username saved on this PC. Open **About Portflow** to check manually or install an update. Portflow verifies the download, closes, and reopens after setup.
+Portflow reads network metadata locally and never inspects packet contents. Portflow checks GitHub Releases in the background at startup and every six hours while open. A one-minute cooldown covers manual checks and restarts. Available updates appear beside the search box. It retries quietly after connection failures. Portflow looks up the current GitHub username by account ID. If the lookup fails, it tries the last verified username saved on this PC. Open **About Portflow** to check manually or install an update. Portflow verifies the download, closes, and reopens after setup.
 
 ## Build from source
 
