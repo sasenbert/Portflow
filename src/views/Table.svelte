@@ -57,7 +57,7 @@
               {r.port}
             </button>
           </td>
-          <td>{r.name} <small>{r.pid}</small></td><td>{protocol(r)}</td><td>
+          <td>{r.name} <small>{t.common.pid} {r.pid}</small></td><td>{protocol(r)}</td><td>
             {r.service ?? "–"}
           </td><td>{r.peer ? endpoint(r.peer, r.remote) : r.local}</td>
           <td>{rate(r.down, !!network.frame?.live)}</td><td>{rate(r.up, !!network.frame?.live)}</td>
@@ -77,14 +77,14 @@
   thead {
     position: sticky;
     top: 0;
-    background: #17171a;
+    background: var(--panel);
     color: #aaaab4;
   }
   th,
   td {
-    padding: 12px 18px;
+    padding: 9px 16px;
     font-weight: 450;
-    border-bottom: 1px solid #242428;
+    border-bottom: 1px solid #27272b;
   }
   tbody tr {
     cursor: pointer;
@@ -95,6 +95,37 @@
     background: #1b1b20;
   }
   small {
-    color: #91919b;
+    color: var(--muted);
+    margin-left: 5px;
+    font: 11px var(--mono);
+  }
+  th {
+    font-weight: 550;
+    font-size: 12px;
+  }
+  td:first-child,
+  td:nth-child(5) {
+    font: 13px var(--mono);
+  }
+  td:nth-child(5) {
+    user-select: text;
+  }
+  td:nth-child(n + 6),
+  th:nth-child(n + 6) {
+    text-align: right;
+  }
+  th:first-child,
+  td:first-child {
+    padding-left: 24px;
+  }
+  th:last-child,
+  td:last-child {
+    padding-right: 24px;
+  }
+  @media (max-width: 1000px) {
+    th,
+    td {
+      padding-inline: 10px;
+    }
   }
 </style>

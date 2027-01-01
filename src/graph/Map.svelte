@@ -114,7 +114,7 @@
     <div class="viewport" style:height={height + "px"}>
       <svg class="absolute inset-0 size-full" aria-hidden="true">
         {#each graph.nodes as node (node.app.name)}
-          <g in:fade={{ duration }} out:depart stroke={node.color} fill="none" stroke-width="1.4">
+          <g in:fade={{ duration }} out:depart stroke={node.color} fill="none" stroke-width="1.25">
             <path
               d={curve(graph.center, node)}
               opacity={node.app.up + node.app.down ? 0.64 : 0.29}
@@ -223,7 +223,7 @@
     flex: 1;
     background:
       radial-gradient(ellipse at center, #141b1d55, transparent 58%),
-      radial-gradient(#ffffff12 0.85px, transparent 1px) center/19px 19px;
+      radial-gradient(#ffffff0c 0.8px, transparent 1px) center/19px 19px;
   }
   .node,
   .hub,
@@ -238,14 +238,14 @@
   }
   .node {
     gap: 7px;
-    width: clamp(140px, 14.6vw, 204px);
-    padding: 9px;
+    width: clamp(146px, 15vw, 204px);
+    padding: 9px 11px;
     height: 74px;
     text-align: left;
     background: #141417;
     border: 1px solid #323238;
-    border-radius: 12px;
-    box-shadow: 0 6px 22px #0004;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px #0003;
   }
   .node:hover {
     border-color: var(--c);
@@ -254,8 +254,8 @@
   .glyph {
     display: grid;
     place-items: center;
-    min-width: 30px;
-    height: 34px;
+    min-width: 32px;
+    height: 32px;
     border-radius: 9px;
     color: var(--c);
     background: color-mix(in srgb, var(--c) 12%, transparent);
@@ -267,7 +267,7 @@
   small {
     display: block;
     color: #a1a1aa;
-    font-size: 11px;
+    font-size: 11.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -295,7 +295,7 @@
     border: 2px solid var(--c);
     border-radius: 50%;
     background: #141418;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 10%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 7%, transparent);
   }
   .hub {
     left: 50%;
@@ -313,8 +313,8 @@
       0 0 0 8px #132620,
       0 0 0 9px #265341,
       0 0 0 21px #0e201a66,
-      0 0 0 22px #1c362f,
-      0 0 75px #4dde9d25;
+      0 0 0 22px #172b25,
+      0 0 48px #4dde9d14;
   }
   .hub b {
     color: #fff;
@@ -340,12 +340,12 @@
     transition: box-shadow 0.45s;
   }
   .pulse {
-    box-shadow: 0 0 15px color-mix(in srgb, var(--c) 22%, transparent);
+    box-shadow: 0 0 5px color-mix(in srgb, var(--c) 5%, transparent);
     animation: pulse 1.4s ease-in-out infinite alternate;
   }
   @keyframes pulse {
     to {
-      box-shadow: 0 0 13px color-mix(in srgb, var(--c) 28%, transparent);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--c) 14%, transparent);
     }
   }
   .field {
@@ -380,7 +380,7 @@
   }
   @media (max-width: 1000px) {
     .end {
-      font-size: 11px;
+      font-size: 11.5px;
     }
     .node {
       font-size: 12px;

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { t, count } from "../locales"
   import AdminAccess from "./AdminAccess.svelte"
+  import { incoming, outgoing } from "../graph/streams"
   import Updates from "./Updates.svelte"
   import { onMount } from "svelte"
-  import { X, ArrowDownLeft, ArrowUpRight, Activity } from "@lucide/svelte"
+  import { X, ArrowDownLeft, ArrowUpRight } from "@lucide/svelte"
   import { network } from "../stores/network.svelte"
   import { related, protocol, endpoint, totals, rate } from "../utils/network"
   import type { Selection } from "../types"
@@ -44,8 +45,14 @@
     if (e.target === dialog && e.clientX < dialog.getBoundingClientRect().left) dialog.close()
   }}
 >
-  <div class="flex items-center justify-between mb-8">
-    <Activity color="#62e6ae" /><button title={t.common.close} onclick={() => dialog.close()}>
+  <div class="flex items-center justify-between mb-4">
+    <span class="text-zinc-400">
+      {selection.kind === "about"
+        ? t.dashboard.about
+        : selection.kind === "alerts"
+          ? t.common.alerts
+          : t.common.details}
+    </span><button title={t.common.close} onclick={() => dialog.close()}>
       <X size={20} />
     </button>
   </div>
@@ -88,10 +95,10 @@
     {#if !rows.length}<p>{t.details.gone}</p>{:else}
       <div class="flex gap-6 my-6">
         <span class="flex items-center gap-2">
-          <ArrowDownLeft color="#62e6ae" size={17} />{rate(sum.down, !!frame?.live)}
+          <ArrowDownLeft color={incoming} size={17} />{rate(sum.down, !!frame?.live)}
         </span>
         <span class="flex items-center gap-2">
-          <ArrowUpRight color="#ffb479" size={17} />{rate(sum.up, !!frame?.live)}
+          <ArrowUpRight color={outgoing} size={17} />{rate(sum.up, !!frame?.live)}
         </span>
       </div>
       {#if !socket?.peer}
@@ -104,15 +111,21 @@
               select({ kind: "socket", row: r })
             }}
           >
-            <span>{r.peer ? endpoint(r.peer, r.remote) : endpoint(r.local, r.port)}</span>
-            <small>
-              {r.name} · {t.common.pid}
-              {r.pid} · {protocol(r)}
-              {r.port}
-              {r.service ?? ""}
-            </small>
-            {#if r.peer && frame?.live}<small>
-                ↓ {rate(r.down, true)} · ↑ {rate(r.up, true)}
+            <span class="address">
+              {r.peer ? endpoint(r.peer, r.remote) : endpoint(r.local, r.port)}
+            </span>
+            {#if !socket}<small>
+                {#if !name}{r.name} ·
+                {/if}{t.common.pid}
+                {r.pid} · {protocol(r)}
+                {r.port}
+                {r.service ?? ""}
+              </small>{/if}
+            {#if r.peer && frame?.live}<small class="rates">
+                <span><span style:color={incoming}>↓</span> {rate(r.down, true)}</span><span>
+                  <span style:color={outgoing}>↑</span>
+                  {rate(r.up, true)}
+                </span>
               </small>{/if}
           </button>
         {:else}<p>{t.details.noPeers}</p>{/each}
@@ -127,13 +140,32 @@
     inset: 0 0 0 auto;
     margin: 0;
     width: 400px;
-    background: #111114;
+    background: var(--panel);
     color: white;
     max-height: none;
     height: 100dvh;
     padding: 25px;
     border-left: 1px solid #303036;
     overflow-wrap: anywhere;
+    user-select: text;
+  }
+  h2 small {
+    font-size: 13px;
+    font-weight: 450;
+  }
+  .item small {
+    font-size: 12px;
+  }
+  .address {
+    font: 13px var(--mono);
+  }
+  .item .rates {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 4px 0 0;
+  }
+  button.item:hover {
+    background: #1e1e23;
   }
   dialog::backdrop {
     background: #0007;
@@ -150,7 +182,7 @@
     }
   }
   h2 {
-    font-size: 23px;
+    font-size: 20px;
     font-weight: 600;
     letter-spacing: -0.03em;
   }
@@ -169,7 +201,7 @@
     display: block;
     width: 100%;
     text-align: left;
-    padding: 13px 0;
+    padding: 10px 0;
     border-bottom: 1px solid #29292e;
   }
   .item small {
@@ -177,6 +209,6 @@
     margin: 4px 0 0;
   }
   button.item:hover {
-    color: #62e6ae;
+    color: var(--focus);
   }
 </style>

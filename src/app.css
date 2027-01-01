@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @source "./";
 :root {
+  --mono: Consolas, "Cascadia Mono", monospace;
+  --muted: #a1a1aa;
+  --panel: #151518;
+  --focus: #7adcb6;
   color-scheme: dark;
   font:
     13px/1.5 "Geist Variable",
@@ -12,7 +16,7 @@
 }
 #app {
   display: grid;
-  grid-template-rows: 64px auto minmax(0, 1fr) 39px;
+  grid-template-rows: 60px auto minmax(0, 1fr) 39px;
   height: 100dvh;
   overflow: hidden;
 }
@@ -49,9 +53,9 @@ header {
   border-bottom: 1px solid #27272a;
 }
 .brand {
-  font-size: 20px;
+  font-size: 18px;
   letter-spacing: -0.045em;
-  font-weight: 650;
+  font-weight: 600;
   gap: 10px;
   margin-right: clamp(28px, 5vw, 86px);
 }
@@ -110,13 +114,13 @@ main {
   min-height: 0;
   margin: 20px 22px 0;
   background: #0d0d10;
-  border-radius: 15px;
+  border-radius: 12px;
   border: 1px solid #28282d;
   overflow: hidden;
 }
 .toolbar {
   justify-content: space-between;
-  padding: 18px 22px 10px;
+  padding: 16px 20px 10px;
 }
 label,
 .switch {

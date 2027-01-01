@@ -17,7 +17,7 @@
   }
 </script>
 
-<section class="grid grid-cols-4 border-b border-zinc-800 py-5">
+<section class="grid grid-cols-4 border-b border-zinc-800 py-4">
   {#each metrics as [field, title, Icon, color]}
     {@const value = network.history.at(-1)?.[field]}
     {@const traffic = field === "down" || field === "up"}
@@ -35,7 +35,7 @@
         <svg viewBox="0 0 100 36" aria-hidden="true">
           <defs>
             <linearGradient id={field} x2="0" y2="1">
-              <stop stop-color={color} stop-opacity=".28" /><stop
+              <stop stop-color={color} stop-opacity=".15" /><stop
                 offset="1"
                 stop-color={color}
                 stop-opacity="0"
@@ -46,7 +46,7 @@
             points={line}
             fill="none"
             stroke={color}
-            stroke-width="1.6"
+            stroke-width="1.4"
             stroke-linejoin="round"
           />
         </svg>
@@ -67,7 +67,7 @@
   strong {
     display: block;
     color: white;
-    font-size: clamp(20px, 2vw, 29px);
+    font-size: clamp(20px, 1.9vw, 26px);
     font-weight: 550;
     letter-spacing: -0.04em;
     margin-top: 3px;
