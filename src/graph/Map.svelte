@@ -84,7 +84,23 @@
     const timeout = setTimeout(() => (stale = true), 2500)
     return () => clearTimeout(timeout)
   })
-  $effect(() => particles?.update(graph.routes, active, stale, width, height, scroll))
+  let hover = $state("")
+  let focus = $state("")
+  const selected = $derived(hover || focus)
+  const highlighted = $derived(
+    graph.nodes.find((n) => n.app.name === selected || n.ends.some((e) => e.id === selected)),
+  )
+  const peer = $derived(highlighted?.ends.find((e) => e.id === selected))
+  const routes = $derived.by(() => {
+    if (!highlighted) return graph.routes
+    const ids = new Set(highlighted.ends.map((e) => e.id))
+    return graph.routes.map((r) => ({ ...r, dim: peer ? peer.id !== r.id : !ids.has(r.id) }))
+  })
+  function weight(flow: { up: number; down: number }) {
+    if (!live || stale) return 1
+    return 1 + Math.min(2.6, 0.54 * Math.log10(1 + (flow.up + flow.down) / 1000))
+  }
+  $effect(() => particles?.update(routes, active, stale, width, height, scroll))
   function depart(node: Element) {
     // Scrolling only clips the viewport. Never leave a ghost of a clipped card.
     const rect = node.getBoundingClientRect()
@@ -114,17 +130,31 @@
     <div class="viewport" style:height={height + "px"}>
       <svg class="absolute inset-0 size-full" aria-hidden="true">
         {#each graph.nodes as node (node.app.name)}
-          <g in:fade={{ duration }} out:depart stroke={node.color} fill="none" stroke-width="1.25">
+          <g
+            in:fade={{ duration }}
+            out:depart
+            stroke={node.color}
+            fill="none"
+            opacity={highlighted && highlighted !== node ? 0.2 : 1}
+          >
             <path
-              d={curve(graph.center, node)}
-              opacity={node.app.up + node.app.down ? 0.64 : 0.29}
+              d={curve(node.start, node.entry)}
+              stroke-width={weight(node.app)}
+              opacity={highlighted === node ? 0.9 : node.app.up + node.app.down ? 0.53 : 0.29}
             />
             {#each node.ends as e (e.id)}
               <path
                 in:fade={{ duration }}
                 out:depart
-                d={curve(node, e)}
-                opacity={e.up + e.down ? 0.7 : 0.32}
+                d={curve(e.exit, e)}
+                stroke-width={weight(e)}
+                opacity={peer && peer !== e
+                  ? 0.14
+                  : highlighted === node
+                    ? 0.85
+                    : e.up + e.down
+                      ? 0.58
+                      : 0.32}
               />
             {/each}
           </g>
@@ -136,7 +166,15 @@
       ></div>
       {#each graph.nodes.map( (node) => ({ node, a: node.app, Icon: icon(node.app.name) }) ) as { node, a, Icon } (a.name)}
         <button
-          class="node"
+          class={[
+            "node",
+            { dim: highlighted && highlighted !== node, selectedNode: highlighted === node },
+          ]}
+          style:width={graph.cardWidth + "px"}
+          onpointerenter={() => (hover = a.name)}
+          onpointerleave={() => (hover = "")}
+          onfocus={(event) => (focus = event.currentTarget.matches(":focus-visible") ? a.name : "")}
+          onblur={() => (focus = "")}
           in:fade={{ duration }}
           out:depart
           style:left={node.x + "px"}
@@ -170,7 +208,17 @@
           <button
             in:fade={{ duration }}
             out:depart
-            class={["end", { left: node.side < 0 }]}
+            class={[
+              "end",
+              {
+                left: node.side < 0,
+                dim: highlighted && (highlighted !== node || (peer && peer !== e)),
+              },
+            ]}
+            onpointerenter={() => (hover = e.id)}
+            onpointerleave={() => (hover = "")}
+            onfocus={(event) => (focus = event.currentTarget.matches(":focus-visible") ? e.id : "")}
+            onblur={() => (focus = "")}
             style:--c={node.color}
             style:left={e.x + "px"}
             style:top={e.y + "px"}
@@ -186,7 +234,12 @@
         {/each}
       {/each}
       {#if apps.length}
-        <button class="hub" onclick={() => select({ kind: "pc" })}>
+        <button
+          class="hub"
+          style:width={graph.radius * 2 + "px"}
+          style:height={graph.radius * 2 + "px"}
+          onclick={() => select({ kind: "pc" })}
+        >
           <Monitor size={27} /><b>{t.common.pc}</b>
         </button>
       {:else}<div class="grid place-content-center h-full text-zinc-400">{t.common.empty}</div>{/if}
@@ -200,11 +253,18 @@
   </span>
   {#if live}
     <span class="flex gap-5" title={t.dashboard.flowHelp}>
+      {#if highlighted}<span class="truncate max-w-[24vw] text-zinc-200">
+          {highlighted.app.name}{peer ? " · " + peer.label : ""}
+        </span>{/if}
       <span class="flex gap-1 items-center" style:color={incoming}>
-        <ArrowDownLeft size={15} />{t.common.down}
+        <ArrowDownLeft size={15} />{highlighted && !stale
+          ? rate((peer ?? highlighted.app).down, true)
+          : t.common.down}
       </span>
       <span class="flex gap-1 items-center" style:color={outgoing}>
-        <ArrowUpRight size={15} />{t.common.up}
+        <ArrowUpRight size={15} />{highlighted && !stale
+          ? rate((peer ?? highlighted.app).up, true)
+          : t.common.up}
       </span>
     </span>
     <button
@@ -233,12 +293,13 @@
     align-items: center;
     translate: -50% -50%;
     transition:
+      opacity 0.18s,
       background 0.2s,
       border-color 0.2s;
   }
   .node {
     gap: 7px;
-    width: clamp(146px, 15vw, 204px);
+
     padding: 9px 11px;
     height: 74px;
     text-align: left;
@@ -247,6 +308,10 @@
     border-radius: 10px;
     box-shadow: 0 3px 10px #0003;
   }
+  .dim {
+    opacity: 0.42;
+  }
+  .node.selectedNode,
   .node:hover {
     border-color: var(--c);
     background: #1b1b20;
@@ -300,8 +365,7 @@
   .hub {
     left: 50%;
     top: 50%;
-    width: 100px;
-    height: 100px;
+
     justify-content: center;
     flex-direction: column;
     gap: 7px;
@@ -375,8 +439,11 @@
     background: #152a23;
     border-color: #2b654f;
   }
+  g,
   path {
-    transition: opacity 0.35s;
+    transition:
+      opacity 0.18s,
+      stroke-width 0.4s;
   }
   @media (max-width: 1000px) {
     .end {
@@ -384,10 +451,6 @@
     }
     .node {
       font-size: 12px;
-    }
-    .hub {
-      width: 80px;
-      height: 80px;
     }
   }
 </style>

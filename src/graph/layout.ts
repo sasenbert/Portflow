@@ -5,7 +5,17 @@ import { format, t } from "../locales"
 const colors = ["#ae97ff", "#56dbad", "#65baff", "#f8b171", "#ef8abb", "#81d6ed"]
 type App = ReturnType<typeof groups>[number]
 export type Point = { x: number; y: number }
-export type Route = { id: string; center: Point; app: Point; end: Point; down: number; up: number }
+export type Route = {
+  id: string
+  center: Point
+  app: Point
+  exit?: Point
+  split?: number
+  dim?: boolean
+  end: Point
+  down: number
+  up: number
+}
 
 export function curve(a: Point, b: Point) {
   const x = (a.x + b.x) / 2
@@ -95,19 +105,31 @@ export function layout(
 ) {
   const center = { x: w / 2, y: h / 2 }
   const routes: Route[] = []
+  const cardWidth = Math.round(Math.max(146, Math.min(w * 0.157, 204)) / 2) * 2
+  const radius = w < 960 ? 40 : 50
   const nodes = items.flatMap(({ slot, app, ends }) => {
     const y = positions.get(Math.floor(slot / 2))! - Math.min(scroll, size - h)
     if (y < -47 || y > h + 47) return []
     const side = slot % 2 ? 1 : -1
     const pos = { x: center.x + side * w * 0.201, y }
     const color = colors[slot % colors.length]
+    const angle = Math.atan2(y - center.y, w * 0.18)
+    const start = {
+      x: center.x + side * (radius + 9) * Math.cos(angle),
+      y: center.y + (radius + 9) * Math.sin(angle),
+    }
+    const entry = { x: pos.x - (side * cardWidth) / 2, y }
+    const trunk = Math.hypot(entry.x - start.x, entry.y - start.y)
     const branches = ends.map((e) => {
       const end = { x: center.x + side * w * 0.35, y: y + [0, -33, 33][e.index] }
       const id = app.name + "/" + e.key
-      routes.push({ id, center, app: pos, end, down: e.down, up: e.up })
-      return { ...end, ...e, id }
+      const exit = { x: pos.x + (side * cardWidth) / 2, y: y + [0, -19, 19][e.index] }
+      const branch = Math.hypot(end.x - exit.x, end.y - exit.y)
+      const split = trunk / (trunk + branch)
+      routes.push({ id, center: start, app: entry, exit, split, end, down: e.down, up: e.up })
+      return { ...end, ...e, id, exit }
     })
-    return [{ ...pos, app, slot, side, color, ends: branches }]
+    return [{ ...pos, start, entry, app, slot, side, color, ends: branches }]
   })
-  return { nodes, center, routes, size }
+  return { nodes, center, routes, size, cardWidth, radius }
 }

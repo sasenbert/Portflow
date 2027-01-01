@@ -22,7 +22,7 @@
   "more": "+{count} more",
   "scroll": "Scroll for more",
   "activeOnly": "Active only",
-  "flowHelp": "Particle direction and frequency reflect sampled byte rates. Each dot represents traffic, not a single packet.",
+  "flowHelp": "Thicker lines show more traffic. Arrows follow measured transfer rates. Hover or focus to isolate a route.",
   "shortConnections": "{count} conn.",
   "port": "Port",
   "program": "App",

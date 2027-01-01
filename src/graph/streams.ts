@@ -26,7 +26,13 @@ function sample(a: Point, b: Point, t: number, dir: number, alpha: number, draw:
   const x = a.x + dx * t * (1.5 - 1.5 * t + t * t)
   const y = a.y + dy * t * t * (3 - 2 * t)
   const angle = Math.atan2(dir * dy * 6 * t * (1 - t), dir * dx * (1.5 - 3 * t + 3 * t * t))
-  draw(x, y + dir * 3, dir === 1 ? outgoing : incoming, alpha, angle)
+  draw(
+    x - Math.sin(angle) * 3,
+    y + Math.cos(angle) * 3,
+    dir === 1 ? outgoing : incoming,
+    alpha,
+    angle,
+  )
 }
 
 export function streams() {
@@ -62,7 +68,7 @@ export function streams() {
     for (const e of emitters.values()) {
       e.strength += (e.target - e.strength) * (1 - Math.exp(-seconds * 6))
       const strength = e.strength
-      e.credit += seconds * Math.min(10, 0.65 + strength * 1.65)
+      e.credit += seconds * Math.min(10, 0.65 + strength * 1.05)
       if (e.credit >= 1 && flights.length < 500) {
         e.credit -= 1
         flights.push({
@@ -82,12 +88,14 @@ export function streams() {
         flights.splice(i, 1)
         continue
       }
-      const { center, app, end } = f.route
+      const { center, app, exit = app, split = 0.58, end } = f.route
       const dir = f.direction === "up" ? 1 : -1
       const t = dir === 1 ? progress : 1 - progress
       const alpha = Math.min(1, t * 18, (1 - t) * 18) * ((f.remaining ?? 0.19) / 0.19)
-      if (t < 0.58) sample(center, app, t / 0.58, dir, alpha, draw)
-      else sample(app, end, (t - 0.58) / 0.42, dir, alpha, draw)
+      // Fade at both sides of the card so a crossing never draws across its label.
+      const opacity = alpha * Math.min(1, Math.abs(t - split) * 26) * (f.route.dim ? 0.14 : 1)
+      if (t < split) sample(center, app, t / split, dir, opacity, draw)
+      else sample(exit, end, (t - split) / (1 - split), dir, opacity, draw)
     }
     return !!(emitters.size || flights.length)
   }

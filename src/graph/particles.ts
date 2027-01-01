@@ -14,9 +14,8 @@ async function renderer(host: HTMLElement) {
   })
   host.appendChild(app.canvas)
   const shape = new Graphics()
-    .ellipse(9, 5, 9, 5)
-    .fill({ color: 0xffffff, alpha: 0.075 })
-    .roundRect(4, 3.5, 8, 3, 1.5)
+
+    .poly([4, 3.6, 9, 3.6, 9, 2, 14, 5, 9, 8, 9, 6.4, 4, 6.4])
     .fill(0xffffff)
   const texture = app.renderer.generateTexture({ target: shape, resolution: 2 })
   shape.destroy()
@@ -67,7 +66,15 @@ function fallback(host: HTMLElement) {
     ctx.globalAlpha = alpha
     ctx.fillStyle = color
     ctx.beginPath()
-    ctx.ellipse(x, y, 5, 2, angle, 0, Math.PI * 2)
+    ctx.setTransform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), x, y)
+    ctx.moveTo(-4, -1.6)
+    ctx.lineTo(0, -1.6)
+    ctx.lineTo(0, -3)
+    ctx.lineTo(5, 0)
+    ctx.lineTo(0, 3)
+    ctx.lineTo(0, 1.6)
+    ctx.lineTo(-4, 1.6)
+    ctx.resetTransform()
     ctx.fill()
   }
   return {
