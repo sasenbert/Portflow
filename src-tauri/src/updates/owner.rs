@@ -73,6 +73,16 @@ pub fn repository(owner: &str) -> String {
     format!("{owner}/{}", CONFIG.repository)
 }
 
+pub fn migrate_cache(legacy: &Path, cache: &Path) {
+    let file = format!("github-user-{}.txt", CONFIG.user_id);
+    let destination = cache.join(&file);
+    if !destination.exists()
+        && let Some(name) = cached(&legacy.join(file))
+    {
+        resolve(Some(name), Some(&destination));
+    }
+}
+
 pub async fn lookup(client: &Client, dir: Option<&Path>) -> Result<String, &'static str> {
     let path = dir.map(|d| d.join(format!("github-user-{}.txt", CONFIG.user_id)));
     let name = resolve(fetch(client).await, path.as_deref()).ok_or("config")?;

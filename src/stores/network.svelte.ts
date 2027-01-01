@@ -1,14 +1,24 @@
 import { listen } from "@tauri-apps/api/event"
-import { isTauri } from "@tauri-apps/api/core"
-import type { Frame } from "../types"
+import { invoke, isTauri } from "@tauri-apps/api/core"
+import type { Alert, Frame } from "../types"
 import { totals } from "../utils/network"
 export const network = $state({
   frame: null as Frame | null,
   paused: false,
   history: [] as ReturnType<typeof totals>[],
   hidden: false,
+  alerts: [] as Alert[],
+  readAlertThrough: 0,
 })
+export function readAlerts() {
+  const through = network.alerts[0]?.id ?? 0
+  if (through <= network.readAlertThrough) return
+  network.readAlertThrough = through
+  void invoke("read_alerts", { through }).catch(() => {})
+}
 function receive(frame: Frame) {
+  network.alerts = frame.alerts
+  network.readAlertThrough = Math.max(network.readAlertThrough, frame.readAlertThrough)
   if (network.paused) return
   frame.rows.sort(
     (a, b) =>

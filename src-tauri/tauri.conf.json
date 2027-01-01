@@ -12,6 +12,7 @@
     "windows": [
       {
         "title": "Portflow",
+        "create": false,
         "width": 1230,
         "height": 820,
         "minWidth": 920,
@@ -41,6 +42,9 @@
         "installerHooks": "nsis/access.nsh",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
+        "customLanguageFiles": {
+          "English": "nsis/language.nsh"
+        },
         "languages": [
           "English"
         ]

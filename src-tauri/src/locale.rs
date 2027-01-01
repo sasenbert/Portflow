@@ -11,9 +11,15 @@ pub struct Native {
     pub pid: String,
     pub more: String,
 }
+#[derive(Deserialize)]
+struct Dictionary {
+    native: Native,
+}
+
 pub static TEXT: LazyLock<Native> = LazyLock::new(|| {
-    let mut text: Native = serde_json::from_str(include_str!("../../src/locales/en/native.json"))
-        .expect("Invalid native locale");
+    let Dictionary { native: mut text } =
+        serde_json::from_str(include_str!("../../src/locales/en.json"))
+            .expect("Invalid English locale");
     text.open = text.open.replace("{app}", crate::project::PRODUCT);
     text.startup = text.startup.replace("{app}", crate::project::PRODUCT);
     text

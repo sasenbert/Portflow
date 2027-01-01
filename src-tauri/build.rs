@@ -1,5 +1,8 @@
 use serde_json::Value;
 
+#[path = "nsis/locale.rs"]
+mod installer_locale;
+
 fn main() {
     println!("cargo:rerun-if-changed=../package.json");
     let package: Value = serde_json::from_str(include_str!("../package.json")).unwrap();
@@ -18,5 +21,6 @@ fn main() {
     assert_eq!(config["bundle"]["homepage"], package["homepage"]);
     println!("cargo:rustc-env=PRODUCT_NAME={product}");
     println!("cargo:rustc-env=PROJECT_URL={url}");
+    installer_locale::write_english().expect("Could not generate the English NSIS locale");
     tauri_build::build()
 }

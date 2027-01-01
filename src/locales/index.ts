@@ -1,9 +1,5 @@
 import { project } from "../config/project"
-import access from "./en/access.json"
-import updates from "./en/updates.json"
-import common from "./en/common.json"
-import dashboard from "./en/dashboard.json"
-import details from "./en/details.json"
+import { access, updates, common, dashboard, details } from "./en.json"
 
 export const locale = "en"
 function withProduct<T extends object>(section: T): T {

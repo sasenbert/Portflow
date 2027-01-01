@@ -1,3 +1,4 @@
+use crate::storage::DataDir;
 use std::{
     os::windows::ffi::OsStrExt,
     ptr::{null, null_mut},
@@ -18,17 +19,25 @@ use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
 const KEY: &str = r"Software\de.tenkayro.portflow";
 const VALUE: &str = "RequestAdmin";
+const ADMIN_START: &str = "admin-start";
 
 pub fn elevated() -> bool {
     // Queries the effective token; a failed ETW session does not imply missing rights.
     unsafe { IsUserAnAdmin() != 0 }
 }
-fn preference() -> bool {
-    RegKey::predef(HKEY_CURRENT_USER)
+fn preference(data: &DataDir) -> bool {
+    if let Some(enabled) = data.read_flag(ADMIN_START) {
+        return enabled;
+    }
+    let enabled = RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(KEY)
-        .and_then(|key| key.get_value::<u32, _>(VALUE))
-        .unwrap_or_default()
-        == 1
+        .and_then(|key| key.get_value::<u32, _>(VALUE));
+    if let Ok(value) = enabled {
+        let _ = data.write_flag(ADMIN_START, value == 1);
+        value == 1
+    } else {
+        false
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -38,19 +47,16 @@ pub struct Access {
 }
 
 #[tauri::command]
-pub fn status() -> Access {
+pub fn status(data: State<'_, DataDir>) -> Access {
     Access {
         elevated: elevated(),
-        always: preference(),
+        always: preference(&data),
     }
 }
 
 #[tauri::command]
-pub fn set_admin_start(enabled: bool) -> Result<(), ()> {
-    RegKey::predef(HKEY_CURRENT_USER)
-        .create_subkey(KEY)
-        .and_then(|(key, _)| key.set_value(VALUE, &u32::from(enabled)))
-        .map_err(|_| ())
+pub fn set_admin_start(data: State<'_, DataDir>, enabled: bool) -> Result<(), ()> {
+    data.write_flag(ADMIN_START, enabled).map_err(|_| ())
 }
 
 // Only launch this executable. Never forward a path or arguments from the webview.
@@ -82,11 +88,11 @@ fn request() -> Result<(), ()> {
         }
     }
 }
-pub fn auto_start() -> bool {
+pub fn auto_start(data: &DataDir) -> bool {
     !cfg!(debug_assertions)
         && !crate::instance::handoff()
         && !elevated()
-        && preference()
+        && preference(data)
         && request().is_ok()
 }
 

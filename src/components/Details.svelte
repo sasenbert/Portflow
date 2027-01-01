@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t, count } from "../locales"
+  import { t, count, locale } from "../locales"
   import AdminAccess from "./AdminAccess.svelte"
   import { incoming, outgoing } from "../graph/streams"
   import Updates from "./Updates.svelte"
@@ -11,6 +11,16 @@
   import { project, displayVersion } from "../config/project"
   import { invoke } from "@tauri-apps/api/core"
   let linkError = $state(false)
+  let dataFolder = $state("")
+  let folderError = $state(false)
+  async function openDataFolder() {
+    folderError = false
+    try {
+      await invoke("open_data_folder")
+    } catch {
+      folderError = true
+    }
+  }
   async function openProject(website = false) {
     linkError = false
     try {
@@ -28,6 +38,11 @@
   onMount(() => {
     dialog.showModal()
   })
+  $effect(() => {
+    if (selection.kind === "about") {
+      void invoke<string>("data_folder").then((path) => (dataFolder = path ?? "")).catch(() => {})
+    }
+  })
   let frame = $derived(network.frame)
   let socket = $derived(selection.kind === "socket" ? selection.row : null)
   let name = $derived(selection.kind === "app" ? selection.name : socket?.name)
@@ -35,6 +50,7 @@
     (frame?.rows ?? []).filter((r) => (socket ? related(socket, r) : !name || r.name === name)),
   )
   let sum = $derived(totals(rows))
+  const alertTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" })
 </script>
 
 <dialog
@@ -66,6 +82,12 @@
     {#if linkError}<p role="alert">{t.details.openError}</p>{/if}
     <Updates />
     <AdminAccess settings />
+    {#if dataFolder}
+      <h3>{t.details.dataFolder}</h3>
+      <p class="font-mono text-xs">{dataFolder}</p>
+      <button class="text-emerald-300" onclick={openDataFolder}>{t.details.openDataFolder}</button>
+      {#if folderError}<p role="alert">{t.details.dataFolderError}</p>{/if}
+    {/if}
     <h3>{t.details.traffic}</h3>
     <p>
       {t.details.trafficHelp}
@@ -78,7 +100,12 @@
   {:else if selection.kind === "alerts"}
     <h2>{t.common.alerts}</h2>
     <p>{t.details.history}</p>
-    {#each frame?.alerts ?? [] as alert}<div class="item">{alert}</div>{:else}<p>
+    {#each network.alerts as alert (alert.id)}
+      <div class="item">
+        {alert.message}
+        <small>{alertTime.format(alert.atMs)}</small>
+      </div>
+    {:else}<p>
         {t.details.noAlerts}
       </p>{/each}
   {:else}

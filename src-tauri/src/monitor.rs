@@ -1,6 +1,7 @@
 use crate::{
-    alerts::Alerts,
+    alerts::{Alerts, Notice, ReadState},
     capture::{self, Flow},
+    diagnostics::{Diagnostics, Sample},
     locale::TEXT,
     services,
     traffic::Meter,
@@ -8,31 +9,40 @@ use crate::{
 };
 use serde::Serialize;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant, SystemTime},
 };
 use tauri::{Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 #[derive(Serialize, Clone)]
-struct Row {
+pub(crate) struct Row {
     #[serde(flatten)]
-    flow: Flow,
+    pub flow: Flow,
     name: String,
     service: Option<&'static str>,
-    down: u64,
-    up: u64,
+    pub down: u64,
+    pub up: u64,
 }
 #[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 struct Frame {
     rows: Vec<Row>,
     live: bool,
-    alerts: Vec<String>,
+    alerts: Vec<Notice>,
+    read_alert_through: u64,
     error: bool,
+}
+
+pub(crate) fn unix_ms() -> u64 {
+    SystemTime::UNIX_EPOCH
+        .elapsed()
+        .unwrap_or_default()
+        .as_millis() as u64
 }
 
 pub struct Worker {
@@ -62,7 +72,9 @@ pub struct Visibility {
 
 pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
     let mut alerts = Alerts::default();
-    let mut history = vec![];
+    let mut history = VecDeque::new();
+    let mut alert_id = 0;
+    let diagnostics = app.state::<Diagnostics>();
     let mut meter = None;
     while !stop.load(Ordering::Relaxed) {
         let visible = !app
@@ -71,9 +83,13 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
         if !visible {
             meter = None;
         }
+        let captured = Instant::now();
+        let recording = diagnostics.active();
         let snapshot = capture::snapshot();
+        let at_ms = unix_ms();
+        let mut messages = vec![];
         if let Ok(rows) = &snapshot {
-            let messages = alerts.update(rows);
+            messages = alerts.update(rows);
             if let Some(first) = messages.first() {
                 let body = if messages.len() > 1 {
                     TEXT.more
@@ -90,21 +106,37 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
                         .body(body)
                         .show();
                 }
-                history.splice(0..0, messages);
+                alert_id += messages.len() as u64;
+                let keep = messages.len().min(50);
+                for (offset, message) in messages.iter().rev().take(keep).enumerate().rev() {
+                    history.push_front(Notice {
+                        id: alert_id - offset as u64,
+                        at_ms,
+                        message: message.clone(),
+                    });
+                }
                 history.truncate(50);
             }
         }
-        if visible {
-            let meter = meter.get_or_insert_with(Meter::start);
+        if visible || recording {
+            if visible {
+                meter.get_or_insert_with(Meter::start);
+            }
             let names = capture::names();
             let error = snapshot.is_err();
+            let capture_error = recording
+                .then(|| snapshot.as_ref().err().map(ToString::to_string))
+                .flatten();
             let mut flows: HashMap<_, _> = snapshot
                 .unwrap_or_default()
                 .into_iter()
                 .map(|f| (f, [0, 0]))
                 .collect();
-            flows.extend(meter.sample());
-            let rows = flows
+            let live = meter.as_ref().is_some_and(|meter| meter.trace.is_some());
+            if let Some(meter) = &mut meter {
+                flows.extend(meter.sample());
+            }
+            let rows: Vec<_> = flows
                 .into_iter()
                 .map(|(flow, [down, up])| Row {
                     name: names
@@ -117,15 +149,33 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
                     up,
                 })
                 .collect();
-            let _ = app.emit(
-                "network",
-                Frame {
-                    rows,
-                    live: meter.trace.is_some(),
-                    alerts: history.clone(),
-                    error,
-                },
-            );
+            if recording {
+                diagnostics.sample(
+                    &app,
+                    captured,
+                    &Sample {
+                        kind: "sample",
+                        at_ms,
+                        window_visible: visible,
+                        capture_error: capture_error.as_deref(),
+                        traffic_available: live,
+                        rows: &rows,
+                        alerts: &messages,
+                    },
+                );
+            }
+            if visible {
+                let _ = app.emit(
+                    "network",
+                    Frame {
+                        rows,
+                        live,
+                        alerts: history.iter().cloned().collect(),
+                        read_alert_through: app.state::<ReadState>().0.load(Ordering::Relaxed),
+                        error,
+                    },
+                );
+            }
         }
         thread::park_timeout(Duration::from_secs(if visible { 1 } else { 5 }));
     }

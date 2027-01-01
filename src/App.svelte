@@ -15,7 +15,8 @@
     Search,
     X,
   } from "@lucide/svelte"
-  import { connect, network } from "./stores/network.svelte"
+  import { connect, network, readAlerts } from "./stores/network.svelte"
+  import Diagnostics from "./components/diagnostics/Diagnostics.svelte"
   import AdminAccess from "./components/AdminAccess.svelte"
   import { access, readAccess } from "./stores/access.svelte"
   import Metrics from "./components/Metrics.svelte"
@@ -41,6 +42,10 @@
     filter = $state("all"),
     query = $state("")
   let selection = $state<Selection | null>(null)
+  let unreadAlerts = $derived((network.alerts[0]?.id ?? 0) > network.readAlertThrough)
+  $effect(() => {
+    if (selection?.kind === "alerts") readAlerts()
+  })
   let frame = $derived(network.frame)
   function select(s: Selection) {
     selection = s
@@ -94,13 +99,14 @@
     </Button>
     <Button
       size="icon"
-      title={t.common.alerts}
+      title={unreadAlerts ? t.dashboard.unreadAlerts : t.common.alerts}
       class="relative"
       onclick={() => select({ kind: "alerts" })}
     >
-      <Bell size={17} />{#if frame?.alerts.length}<i class="absolute top-1 right-1 text-amber-400"
+      <Bell size={17} />{#if unreadAlerts}<i class="absolute top-1 right-1 text-amber-400"
         ></i>{/if}
     </Button>
+    <Diagnostics />
     <Button
       size="icon"
       class="relative"

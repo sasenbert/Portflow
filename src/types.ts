@@ -10,6 +10,13 @@ export type Row = {
   down: number
   up: number
 }
-export type Frame = { rows: Row[]; alerts: string[]; error: boolean; live: boolean }
+export type Alert = { id: number; atMs: number; message: string }
+export type Frame = {
+  rows: Row[]
+  alerts: Alert[]
+  readAlertThrough: number
+  error: boolean
+  live: boolean
+}
 export type Selection =
   { kind: "app"; name: string } | { kind: "socket"; row: Row } | { kind: "about" | "alerts" | "pc" }

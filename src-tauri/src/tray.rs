@@ -1,7 +1,14 @@
-use crate::locale::TEXT;
+use crate::{locale::TEXT, storage::DataDir};
 use std::sync::atomic::{AtomicBool, Ordering};
-#[derive(Default)]
+const NOTIFICATIONS: &str = "notifications";
 pub struct Notifications(pub AtomicBool);
+impl Notifications {
+    pub fn load(data: &DataDir) -> Self {
+        Self(AtomicBool::new(
+            data.read_flag(NOTIFICATIONS).unwrap_or(false),
+        ))
+    }
+}
 use tauri::{
     Manager,
     menu::{CheckMenuItem, Menu, MenuItem},
@@ -16,8 +23,7 @@ pub fn show(app: &tauri::AppHandle) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        let config = &app.config().app.windows[0];
-        let result = tauri::WebviewWindowBuilder::from_config(&app, config).and_then(|b| b.build());
+        let result = app.state::<crate::storage::DataDir>().window(&app);
         if let Ok(window) = result {
             let _ = window.set_focus();
             let state = app.state::<crate::monitor::Visibility>();
@@ -36,7 +42,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         "notifications",
         &TEXT.notifications,
         true,
-        false,
+        app.state::<Notifications>().0.load(Ordering::Relaxed),
         None::<&str>,
     )?;
     TrayIconBuilder::new()
@@ -44,13 +50,21 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         .tooltip(crate::project::PRODUCT)
         .menu(&Menu::with_items(app, &[&open, &notifications, &exit])?)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
+        .on_menu_event(move |app, event| match event.id.as_ref() {
             "open" => show(app),
             "exit" => app.exit(0),
             "notifications" => {
-                app.state::<Notifications>()
-                    .0
-                    .fetch_xor(true, Ordering::Relaxed);
+                let state = app.state::<Notifications>();
+                let previous = state.0.load(Ordering::Relaxed);
+                if app
+                    .state::<DataDir>()
+                    .write_flag(NOTIFICATIONS, !previous)
+                    .is_ok()
+                {
+                    state.0.store(!previous, Ordering::Relaxed);
+                } else {
+                    let _ = notifications.set_checked(previous);
+                }
             }
             _ => {}
         })

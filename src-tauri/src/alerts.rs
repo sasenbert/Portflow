@@ -1,5 +1,25 @@
 use crate::{capture::Flow, locale::TEXT};
-use std::collections::BTreeSet;
+use serde::Serialize;
+use std::{
+    collections::BTreeSet,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Notice {
+    pub id: u64,
+    pub at_ms: u64,
+    pub message: String,
+}
+
+#[derive(Default)]
+pub struct ReadState(pub AtomicU64);
+
+#[tauri::command]
+pub fn read_alerts(through: u64, state: tauri::State<'_, ReadState>) {
+    state.0.fetch_max(through, Ordering::Relaxed);
+}
 #[derive(Default)]
 pub struct Alerts {
     previous: Option<BTreeSet<(bool, u16)>>,

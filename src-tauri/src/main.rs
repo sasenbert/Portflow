@@ -2,11 +2,13 @@
 mod access;
 mod alerts;
 mod capture;
+mod diagnostics;
 mod instance;
 mod locale;
 mod monitor;
 mod project;
 mod services;
+mod storage;
 mod traffic;
 mod tray;
 mod updates;
@@ -19,12 +21,20 @@ fn main() {
     let Some(mut instance) = instance::enter() else {
         return;
     };
-    if access::auto_start() {
+    let data = storage::DataDir::resolve().expect(&locale::TEXT.startup);
+    if access::auto_start(&data) {
         return;
     }
+    data.prepare_webview().expect(&locale::TEXT.startup);
+    updates::migrate_cache(&data);
+    let diagnostics = diagnostics::Diagnostics::new(&data.root);
+    let notifications = tray::Notifications::load(&data);
     let app = tauri::Builder::default()
+        .manage(data)
         .manage(access::Action::default())
-        .manage(tray::Notifications::default())
+        .manage(notifications)
+        .manage(alerts::ReadState::default())
+        .manage(diagnostics)
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Pending::default())
@@ -33,11 +43,19 @@ fn main() {
             access::set_admin_start,
             access::restart_admin,
             project::open_project,
+            storage::data_folder,
+            storage::open_data_folder,
+            alerts::read_alerts,
+            diagnostics::diagnostics_status,
+            diagnostics::start_diagnostics,
+            diagnostics::stop_diagnostics,
+            diagnostics::open_diagnostics_folder,
             updates::check_update,
             updates::install_update
         ])
         .setup(|app| {
             tray::install(app)?;
+            app.state::<storage::DataDir>().window(app.handle())?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -77,6 +95,7 @@ fn main() {
         }
         if matches!(event, tauri::RunEvent::Exit) {
             handle.state::<monitor::Worker>().stop();
+            handle.state::<diagnostics::Diagnostics>().shutdown();
         }
     });
 }

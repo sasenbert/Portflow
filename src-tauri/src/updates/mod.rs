@@ -9,11 +9,17 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 #[derive(Default)]
 pub struct Pending(Mutex<Option<Update>>);
 
+pub fn migrate_cache(data: &crate::storage::DataDir) {
+    if let Some(legacy) = data.legacy_dir() {
+        owner::migrate_cache(legacy, &data.root.join("cache"));
+    }
+}
+
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<Option<String>, &'static str> {
     let client = github::client()?;
-    let cache = app.path().app_cache_dir().ok();
-    let repo = owner::lookup(&client, cache.as_deref()).await?;
+    let cache = app.state::<crate::storage::DataDir>().root.join("cache");
+    let repo = owner::lookup(&client, Some(&cache)).await?;
     let Some(info) = github::latest(&client, &repo, &app.package_info().version).await? else {
         return Ok(None);
     };
@@ -27,6 +33,7 @@ pub async fn check_update(app: AppHandle) -> Result<Option<String>, &'static str
         .restart_after_install(true)
         .on_before_exit(move || {
             handle.state::<crate::monitor::Worker>().stop();
+            handle.state::<crate::diagnostics::Diagnostics>().shutdown();
             handle.cleanup_before_exit();
         })
         .build()
