@@ -1,6 +1,6 @@
 [package]
 name = "portflow"
-version = "4.0.0"
+version = "5.0.0"
 authors = ["sasenbert"]
 homepage = "https://tenkayro.de"
 description = "Portflow – Windows port and network monitor"
