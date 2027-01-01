@@ -7,6 +7,7 @@ export const project = {
   homepage,
   url: projectUrl,
   releases: projectUrl + "/releases",
+  executable: productName + ".exe",
   installer: productName + "-Setup.exe",
   version,
 } as const

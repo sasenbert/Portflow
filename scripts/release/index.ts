@@ -43,7 +43,11 @@ async function main() {
         { PORTFLOW_VERIFY_VERSION: version.next },
       ),
     )
-    log.success(assets[0] + "  ·  " + (Bun.file(assets[0]).size / 1048576).toFixed(2) + " MiB")
+    for (const asset of assets) {
+      const bytes = Bun.file(asset).size
+      const size = bytes < 1024 ? bytes + " B" : (bytes / 1048576).toFixed(2) + " MiB"
+      log.success(asset + "  ·  " + size)
+    }
     if (target)
       await stage("Publish " + tag, (status) =>
         publish(

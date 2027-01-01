@@ -1,8 +1,10 @@
 # Portflow
 
-[**Download for Windows 11 · x64**](https://tenkayro.de/github/Portflow/releases/latest/download/Portflow-Setup.exe) · [All releases](https://tenkayro.de/github/Portflow/releases)
+[**Windows 11 x64 installer**](https://tenkayro.de/github/Portflow/releases/latest/download/Portflow-Setup.exe) · [Standalone EXE](https://tenkayro.de/github/Portflow/releases/latest/download/Portflow.exe) · [All releases](https://tenkayro.de/github/Portflow/releases)
 
 Portflow shows which apps are listening on your PC, who they’re connected to, and how much data they transfer. Search for a port like `25565` to find your Minecraft server, then select it to inspect each remote connection.
+
+Run `Portflow.exe` directly to skip installation. In-app updates run the installer. To keep using the standalone version, download and replace the EXE manually.
 
 ## Using Portflow
 
@@ -28,7 +30,7 @@ Run `bun run check` for type checks, Clippy and tests. Use `bun run build:setup`
 
 Both release commands use the GitHub CLI to read published releases. The first release is Portflow 1 (`1.0.0`). Each subsequent release increments the highest stable major version. Drafts and prereleases are ignored.
 
-With the signing key configured, `bun run release:local` builds and verifies the installer locally, then restores the project version. `bun run release` requires a clean, synchronized `main` branch. It commits version changes if needed, pushes the tag and uploads the installer and signature to GitHub Releases.
+With the signing key configured, `bun run release:local` builds and verifies the installer locally, then restores the project version. `bun run release` requires a clean, synchronized `main` branch. It commits version changes if needed, pushes the tag and uploads the installer, its updater signature and the standalone EXE to GitHub Releases.
 
 [Project on GitHub](https://tenkayro.de/github/Portflow) · [sasenbert](https://tenkayro.de)
 
