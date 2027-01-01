@@ -17,12 +17,24 @@ fn accepts_only_usernames() {
         assert!(!valid(name));
     }
     assert!(valid("Example-123"));
-    let file = |truncated| File {
-        content: r#"{"username":"Example-123","repository":"ignored"}"#.into(),
-        truncated,
+}
+
+#[test]
+fn only_accepts_the_configured_account() {
+    let id = CONFIG.user_id.get();
+    let account = |id: u64, login: &str| {
+        parse(
+            serde_json::json!({"id": id, "login": login})
+                .to_string()
+                .as_bytes(),
+        )
     };
-    assert_eq!(parse(file(false)).as_deref(), Some("Example-123"));
-    assert_eq!(parse(file(true)), None);
+    for login in ["old-user", "new-user"] {
+        assert_eq!(account(id, login).as_deref(), Some(login));
+    }
+    assert_eq!(account(id - 1, "other"), None);
+    assert_eq!(account(id, "../invalid"), None);
+    assert_eq!(parse(br#"{"login":"unknown"}"#), None);
 }
 
 #[test]
@@ -51,8 +63,8 @@ fn cache_tracks_renames_and_rejects_bad_data() {
 }
 
 #[test]
-#[ignore = "Requires access to the configured public GitHub Gist"]
-fn live_gist() {
+#[ignore = "Requires access to the GitHub user API"]
+fn live_user_lookup() {
     tauri::async_runtime::block_on(async {
         let client = crate::updates::github::client().unwrap();
         let repo = lookup(&client, None).await.unwrap();

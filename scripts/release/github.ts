@@ -2,6 +2,7 @@ import { project, displayVersion } from "../../src/config/project"
 import { files } from "./version"
 import { run } from "./terminal"
 import { resolveRepo } from "./owner"
+import config from "../../src-tauri/github.json"
 export async function preflight(tag: string) {
   if (await run(["git", "status", "--porcelain"]))
     throw new Error("Commit your changes first. For a local build use bun run release:local.")
@@ -14,6 +15,7 @@ export async function preflight(tag: string) {
   )
     throw new Error("origin must point to " + repo)
   const access = JSON.parse(await run(["gh", "api", "repos/" + repo]))
+  if (access.owner?.id !== config.userId) throw new Error("Unexpected repository owner.")
   if (access.private || !access.permissions?.push)
     throw new Error("A public GitHub repository with write access is required.")
   const head = await run(["git", "rev-parse", "HEAD"])
@@ -38,7 +40,7 @@ export async function publish(
   if ((await run(["git", "rev-parse", "HEAD"])) !== head)
     throw new Error("HEAD changed while building.")
   if ((await resolveRepo()) !== repo)
-    throw new Error("GitHub account changed during the build. Check the Gist and retry.")
+    throw new Error("GitHub account changed during the build. Check the origin URL and retry.")
   await run(["git", "commit", "-m", "Release " + tag, "--only", "--", ...files], status)
   committed()
   const commit = await run(["git", "rev-parse", "HEAD"])

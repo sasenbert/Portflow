@@ -6,38 +6,17 @@ use std::{fs, path::Path, sync::LazyLock, time::Duration};
 #[serde(rename_all = "camelCase")]
 struct Config {
     repository: String,
-    config_url: String,
+    user_id: std::num::NonZeroU64,
 }
 
 static CONFIG: LazyLock<Config> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../github.json")).expect("Invalid GitHub settings")
 });
 
-fn gist_id() -> Result<&'static str, &'static str> {
-    CONFIG
-        .config_url
-        .strip_prefix("https://api.github.com/gists/")
-        .filter(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_hexdigit()))
-        .ok_or("config")
-}
-
-#[derive(Deserialize)]
-struct Gist {
-    files: Files,
-}
-#[derive(Deserialize)]
-struct Files {
-    #[serde(rename = "github.json")]
-    github: File,
-}
-#[derive(Deserialize)]
-struct File {
-    content: String,
-    truncated: bool,
-}
 #[derive(Deserialize)]
 struct Owner {
-    username: String,
+    id: u64,
+    login: String,
 }
 
 fn valid(name: &str) -> bool {
@@ -48,17 +27,14 @@ fn valid(name: &str) -> bool {
         && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
 }
 
-fn parse(file: File) -> Option<String> {
-    if file.truncated || file.content.len() > 4096 {
-        return None;
-    }
-    let name = serde_json::from_str::<Owner>(&file.content).ok()?.username;
-    valid(&name).then_some(name)
+fn parse(body: &[u8]) -> Option<String> {
+    let owner: Owner = serde_json::from_slice(body).ok()?;
+    (owner.id == CONFIG.user_id.get() && valid(&owner.login)).then_some(owner.login)
 }
 
 async fn fetch(client: &Client) -> Option<String> {
     let mut response = client
-        .get(&CONFIG.config_url)
+        .get(format!("https://api.github.com/user/{}", CONFIG.user_id))
         .timeout(Duration::from_secs(5))
         .send()
         .await
@@ -72,8 +48,7 @@ async fn fetch(client: &Client) -> Option<String> {
         }
         body.extend_from_slice(&chunk);
     }
-    let gist = serde_json::from_slice::<Gist>(&body).ok()?;
-    parse(gist.files.github)
+    parse(&body)
 }
 
 fn cached(path: &Path) -> Option<String> {
@@ -99,8 +74,7 @@ pub fn repository(owner: &str) -> String {
 }
 
 pub async fn lookup(client: &Client, dir: Option<&Path>) -> Result<String, &'static str> {
-    let id = gist_id()?;
-    let path = dir.map(|d| d.join(format!("github-{id}.txt")));
+    let path = dir.map(|d| d.join(format!("github-user-{}.txt", CONFIG.user_id)));
     let name = resolve(fetch(client).await, path.as_deref()).ok_or("config")?;
     Ok(repository(&name))
 }
