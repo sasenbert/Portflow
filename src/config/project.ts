@@ -13,5 +13,5 @@ export const project = {
 
 // Keep prereleases and older patch builds distinguishable in the UI.
 export function displayVersion(value: string) {
-  return "V" + value.replace(/^(\d+)\.0\.0$/, "$1")
+  return value.replace(/^(\d+)\.0\.0$/, "$1")
 }

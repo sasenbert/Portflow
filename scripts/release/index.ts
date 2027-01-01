@@ -1,7 +1,6 @@
 import { project, displayVersion } from "../../src/config/project"
 import { intro, outro, log, cancel } from "@clack/prompts"
-import { plan } from "./version"
-import { preflight, publish } from "./github"
+import { preflight, publish, releasePlan } from "./github"
 import { run, stage } from "./terminal"
 import { build, signingEnv } from "./build"
 
@@ -10,15 +9,13 @@ async function main() {
   if (args.some((a) => a !== "--local"))
     throw new Error("Expected bun run release or bun run release:local")
   const local = args.includes("--local")
-  const version = plan()
-  const tag = "v" + version.next
-  intro(
-    project.name + "   " + displayVersion(version.current) + "  →  " + displayVersion(version.next),
-  )
+  intro(project.name)
+  const { repo, version } = await stage("Read GitHub releases", releasePlan)
+  const tag = version.next
+  log.info(repo + " · " + displayVersion(version.next) + " (" + tag + ")")
   if (local) log.info("Local build · No Git or GitHub changes")
   const env = await signingEnv()
-  const target = local ? null : await stage("Check GitHub and main", () => preflight(tag))
-  if (target) log.info("GitHub · " + target.repo)
+  const target = local ? null : await stage("Check GitHub and main", () => preflight(tag, repo))
   let committed = false
   const restore = () => {
     if (!committed) version.restore()
@@ -60,8 +57,7 @@ async function main() {
         ),
       )
   } catch (e) {
-    if (committed)
-      log.warn("Version committed. Inspect the tag and any draft on GitHub before retrying.")
+    if (committed) log.warn("Inspect the tag and any draft on GitHub before retrying.")
     throw e
   } finally {
     restore()

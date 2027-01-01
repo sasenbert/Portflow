@@ -1,14 +1,21 @@
 import { project, displayVersion } from "../../src/config/project"
-import { files } from "./version"
+import { files, plan } from "./version"
 import { run } from "./terminal"
 import { resolveRepo } from "./owner"
 import config from "../../src-tauri/github.json"
-export async function preflight(tag: string) {
+
+export async function releasePlan() {
+  const repo = await resolveRepo()
+  const endpoint = "repos/" + repo + "/releases?per_page=100"
+  const pages = await run(["gh", "api", "--paginate", "--slurp", endpoint])
+  return { repo, version: plan(JSON.parse(pages)) }
+}
+
+export async function preflight(tag: string, repo: string) {
   if (await run(["git", "status", "--porcelain"]))
     throw new Error("Commit your changes first. For a local build use bun run release:local.")
   if ((await run(["git", "branch", "--show-current"])) !== "main")
     throw new Error("Publish from main.")
-  const repo = await resolveRepo()
   const remote = await run(["git", "remote", "get-url", "--push", "origin"])
   if (
     !["https://github.com/" + repo, "git@github.com:" + repo].includes(remote.replace(/\.git$/, ""))
@@ -41,7 +48,11 @@ export async function publish(
     throw new Error("HEAD changed while building.")
   if ((await resolveRepo()) !== repo)
     throw new Error("GitHub account changed during the build. Check the origin URL and retry.")
-  await run(["git", "commit", "-m", "Release " + tag, "--only", "--", ...files], status)
+  if (tag !== project.version) {
+    await run(["git", "commit", "-m", "Release " + tag, "--only", "--", ...files], status)
+  } else if (await run(["git", "status", "--porcelain"])) {
+    throw new Error("Working tree changed during the build.")
+  }
   committed()
   const commit = await run(["git", "rev-parse", "HEAD"])
   await run(["git", "tag", tag, commit])
@@ -60,7 +71,7 @@ export async function publish(
       repo,
       "--verify-tag",
       "--title",
-      project.name + " " + displayVersion(tag.slice(1)),
+      project.name + " " + displayVersion(tag),
       "--generate-notes",
       "--latest",
     ],

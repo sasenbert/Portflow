@@ -28,7 +28,7 @@ pub fn api(repo: &str) -> String {
 
 pub fn asset_url(repo: &str, version: &str) -> String {
     format!(
-        "https://github.com/{repo}/releases/download/v{version}/{}",
+        "https://github.com/{repo}/releases/download/{version}/{}",
         crate::project::INSTALLER
     )
 }
@@ -41,8 +41,7 @@ fn candidate(
     if release.draft || release.prerelease {
         return Ok(None);
     }
-    let version = Version::parse(release.tag_name.strip_prefix('v').ok_or("invalid")?)
-        .map_err(|_| "invalid")?;
+    let version = Version::parse(&release.tag_name).map_err(|_| "invalid")?;
     if &version <= current || !version.pre.is_empty() {
         return Ok(None);
     }
@@ -127,15 +126,15 @@ mod tests {
     fn stable_releases_only() {
         let repo = "new-owner/LocalApp";
         let current = Version::new(1, 9, 0);
-        let (_, url) = candidate(repo, sample("v1.10.0"), &current)
+        let (_, url) = candidate(repo, sample("1.10.0"), &current)
             .unwrap()
             .unwrap();
         assert!(url.starts_with("https://github.com/new-owner/LocalApp/"));
-        assert!(url.ends_with(&format!("/v1.10.0/{}", crate::project::INSTALLER)));
-        for tag in ["v1.9.0", "v1.8.0", "v2.0.0-rc.1"] {
+        assert!(url.ends_with(&format!("/1.10.0/{}", crate::project::INSTALLER)));
+        for tag in ["1.9.0", "1.8.0", "2.0.0-rc.1"] {
             assert!(candidate(repo, sample(tag), &current).unwrap().is_none());
         }
-        let mut missing = sample("v1.10.0");
+        let mut missing = sample("1.10.0");
         missing.assets.pop();
         assert!(candidate(repo, missing, &current).is_err());
     }

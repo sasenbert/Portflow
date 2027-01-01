@@ -26,7 +26,9 @@ Run `bun run check` for type checks, Clippy and tests. Use `bun run build:setup`
 
 ## Releases
 
-With the signing key configured, `bun run release:local` builds and verifies the next major version locally, then restores the project version. `bun run release` publishes that version from a clean, synchronized `main` branch using the GitHub CLI. It pushes the version commit and tag, then uploads the installer and signature to GitHub Releases.
+Both release commands use the GitHub CLI to read published releases. The first release is Portflow 1 (`1.0.0`). Each subsequent release increments the highest stable major version. Drafts and prereleases are ignored.
+
+With the signing key configured, `bun run release:local` builds and verifies the installer locally, then restores the project version. `bun run release` requires a clean, synchronized `main` branch. It commits version changes if needed, pushes the tag and uploads the installer and signature to GitHub Releases.
 
 [Project on GitHub](https://tenkayro.de/github/Portflow) · [sasenbert](https://tenkayro.de)
 

@@ -7,7 +7,7 @@ fn verify_release_asset() {
     let version = std::env::var("PORTFLOW_VERIFY_VERSION").unwrap();
     let installer = crate::project::INSTALLER;
     let repo = super::owner::repository("local-verification");
-    let path = format!("../release/v{version}/{installer}");
+    let path = format!("../release/{version}/{installer}");
     let bytes = std::fs::read(&path).unwrap();
     let signature = std::fs::read_to_string(format!("{path}.sig")).unwrap();
     let mut context = mock_context(noop_assets());

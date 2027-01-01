@@ -31,7 +31,7 @@ export async function build(
   )
   const source =
     "src-tauri/target/release/bundle/nsis/" + project.name + "_" + version + "_x64-setup.exe"
-  const target = "release/v" + version + "/" + project.installer
+  const target = "release/" + version + "/" + project.installer
   const signature = await Bun.file(source + ".sig").text()
   if (!signature.trim()) throw new Error("The installer signature is missing.")
   await Bun.write(target, Bun.file(source))
