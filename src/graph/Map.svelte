@@ -14,6 +14,7 @@
   } from "@lucide/svelte"
   import { fade } from "svelte/transition"
   import { groups, rate } from "../utils/network"
+  import { access } from "../stores/access.svelte"
   import { network } from "../stores/network.svelte"
   import type { Row, Selection } from "../types"
   import { smoothGrid } from "./motion.svelte"
@@ -213,7 +214,7 @@
     >
       <Activity size={14} />{t.dashboard.activeOnly}
     </button>
-  {:else}<span>{t.dashboard.unavailable}</span>{/if}
+  {:else}<span>{access.status?.elevated ? t.access.failed : t.dashboard.inactive}</span>{/if}
 </footer>
 
 <style>

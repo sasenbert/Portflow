@@ -3,7 +3,7 @@
   "openError": "Could not open your browser.",
   "description": "Network monitor for Windows 11",
   "traffic": "Live traffic",
-  "trafficHelp": "To see transfer rates, exit {app} from the system tray and run it as administrator. {app} measures ETW metadata only. Measurement pauses in the tray.",
+  "trafficHelp": "{app} measures ETW metadata only. Measurement pauses in the tray.",
   "services": "Ports and services",
   "servicesHelp": "TCP shows listening ports and established connections. UDP shows bound ports and, while measuring traffic, recently observed endpoints. Service names are estimates based on port numbers.",
   "tray": "Closing the window keeps {app} running in the system tray.",

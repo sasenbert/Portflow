@@ -10,7 +10,7 @@ Run `Portflow.exe` directly to skip installation. In-app updates run the install
 
 - **Network map** groups connections by app. Green particles move toward your PC for downloads and orange particles move outward for uploads. Their speed and frequency reflect sampled byte rates. Select **Active only** to hide idle apps, click a node for details or press **Ctrl+F** to search.
 - **Ports** lists TCP listeners and bound UDP sockets. Service names are estimates based on port numbers.
-- **Traffic** requires administrator privileges. Exit Portflow from the tray and run it as administrator to see transfer rates and recent UDP endpoints.
+- **Traffic** requires administrator privileges. Select **Restart as administrator** in the status bar to see transfer rates and recent UDP endpoints. The installer preselects the option to request administrator access at startup. Change it in **About Portflow**. Declining the Windows prompt keeps basic monitoring available.
 - **Alerts** keep working when you close the window. Enable desktop notifications or quit Portflow from the tray menu.
 
 Portflow reads network metadata locally and never inspects packet contents. While the window is open, Portflow checks GitHub Releases in the background every six hours. It retries quietly after connection failures. Portflow looks up the current GitHub username by account ID. If the lookup fails, it tries the last verified username saved on this PC. Open **About Portflow** to check manually or install an update. Portflow verifies the download, closes, and reopens after setup.

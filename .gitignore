@@ -23,6 +23,7 @@
 !/src-tauri/tauri.conf.json
 !/src-tauri/capabilities/
 !/src-tauri/src/
+!/src-tauri/nsis/
 !/src-tauri/icons/
 /src-tauri/icons/*
 !/src-tauri/icons/icon.ico

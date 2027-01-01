@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, count } from "../locales"
+  import AdminAccess from "./AdminAccess.svelte"
   import Updates from "./Updates.svelte"
   import { onMount } from "svelte"
   import { X, ArrowDownLeft, ArrowUpRight, Activity } from "@lucide/svelte"
@@ -56,6 +57,7 @@
       {t.details.repository} ↗
     </button>
     {#if linkError}<p role="alert">{t.details.openError}</p>{/if}
+    <AdminAccess settings />
     <Updates />
     <h3>{t.details.traffic}</h3>
     <p>

@@ -2,8 +2,7 @@ use super::{Counters, decode};
 use ferrisetw::{provider::Provider, trace::*};
 
 pub fn start(counts: Counters) -> Option<UserTrace> {
-    // SAFETY: IsUserAnAdmin takes no pointers and queries only the current token.
-    if unsafe { windows_sys::Win32::UI::Shell::IsUserAnAdmin() } == 0 {
+    if !crate::access::elevated() {
         return None;
     }
     let network = Provider::by_guid(0x7dd42a49_5329_4832_8dfd_43d979153a88)

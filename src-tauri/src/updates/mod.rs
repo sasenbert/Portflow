@@ -43,6 +43,8 @@ pub async fn check_update(app: AppHandle) -> Result<Option<String>, &'static str
 
 #[tauri::command]
 pub async fn install_update(app: AppHandle, version: String) -> Result<(), &'static str> {
+    let _guard = app.state::<crate::access::Action>();
+    let _action = _guard.begin().map_err(|_| "install")?;
     let update = app
         .state::<Pending>()
         .0

@@ -15,6 +15,8 @@
     X,
   } from "@lucide/svelte"
   import { connect, network } from "./stores/network.svelte"
+  import AdminAccess from "./components/AdminAccess.svelte"
+  import { access, readAccess } from "./stores/access.svelte"
   import Metrics from "./components/Metrics.svelte"
   import Details from "./components/Details.svelte"
   import Button from "./components/ui/Button.svelte"
@@ -22,6 +24,9 @@
   import Table from "./views/Table.svelte"
   import type { Selection } from "./types"
   onMount(connect)
+  onMount(() => {
+    void readAccess()
+  })
   import { update, watchUpdates } from "./stores/updates.svelte"
   $effect(() => {
     if (import.meta.env.PROD && !network.hidden) return watchUpdates()
@@ -136,11 +141,17 @@
   {:else}{#key tab}<Table {rows} ports={tab === 1} {select} />{/key}{/if}
 </main>
 <footer class="flex items-center justify-between px-6 text-zinc-500 text-xs">
-  <button class="flex items-center gap-2" onclick={() => select({ kind: "about" })}>
-    <i class={frame?.live ? "text-emerald-400" : "text-amber-300"}></i>{frame?.live
-      ? t.dashboard.active
-      : t.dashboard.unavailable}
-  </button>
+  {#if access.status?.elevated === false}
+    <AdminAccess />
+  {:else}
+    <button class="flex items-center gap-2" onclick={() => select({ kind: "about" })}>
+      <i class={frame?.live ? "text-emerald-400" : "text-amber-300"}></i>{frame?.live
+        ? t.dashboard.active
+        : access.status?.elevated && frame
+          ? t.access.failed
+          : t.dashboard.inactive}
+    </button>
+  {/if}
   <span>{t.dashboard.privacy}</span>
 </footer>
 {#if selection}<Details {selection} {select} close={() => (selection = null)} />{/if}

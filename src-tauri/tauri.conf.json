@@ -38,6 +38,7 @@
     ],
     "windows": {
       "nsis": {
+        "installerHooks": "nsis/access.nsh",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "languages": [

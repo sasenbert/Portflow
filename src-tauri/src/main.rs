@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod access;
 mod alerts;
 mod capture;
+mod instance;
 mod locale;
 mod monitor;
 mod project;
@@ -14,12 +16,22 @@ use std::sync::{
 };
 use tauri::{Emitter, Manager};
 fn main() {
+    let Some(mut instance) = instance::enter() else {
+        return;
+    };
+    if access::auto_start() {
+        return;
+    }
     let app = tauri::Builder::default()
+        .manage(access::Action::default())
         .manage(tray::Notifications::default())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Pending::default())
         .invoke_handler(tauri::generate_handler![
+            access::status,
+            access::set_admin_start,
+            access::restart_admin,
             project::open_project,
             updates::check_update,
             updates::install_update
@@ -53,6 +65,7 @@ fn main() {
         worker: worker.thread().clone(),
     });
     app.manage(monitor::Worker::new(stop, worker));
+    instance.listen(app.handle().clone());
     app.run(move |handle, event| {
         if let tauri::RunEvent::ExitRequested {
             code: None,
