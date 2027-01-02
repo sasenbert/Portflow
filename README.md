@@ -32,6 +32,8 @@ bun install --frozen-lockfile
 bun run start
 ```
 
+While `bun run start` is running, Vite updates the UI and Tauri reloads Rust changes through Cargo. Cargo can reuse an existing debug build on the next launch. Keep `src-tauri/target` between builds to retain that cache. `bun run build` keeps the existing `dist` directory when Vite generates identical files.
+
 Run `bun run check` for type checks, Clippy and tests. Use `bun run build:setup` to build an installer without publishing. For a fork, set `userId` and `repository` in `src-tauri/github.json` and replace the updater public key in `src-tauri/tauri.conf.json`. Run `gh api user --jq .id` to find your numeric GitHub ID. If you rename your account, update your Git remote. The ID stays the same.
 
 ## Releases
@@ -39,6 +41,8 @@ Run `bun run check` for type checks, Clippy and tests. Use `bun run build:setup`
 Both release commands use the GitHub CLI to read published releases. The first release is Portflow 1 (`1.0.0`). Each subsequent release increments the highest stable major version. Drafts and prereleases are ignored.
 
 With the signing key configured, `bun run release:local` builds and verifies the installer locally, then restores the project version. `bun run release` requires a clean, synchronized `main` branch. It commits version changes if needed, pushes the tag and uploads the installer, its updater signature and the standalone EXE to GitHub Releases.
+
+Release validation uses Cargo's debug test profile, and the installer verification can reuse that test executable. The shipped executable uses Cargo's incremental release build. Tauri embeds the frontend in the executable, so changed UI assets or a new version require an updated executable and installer. Leave the Cargo cache in place to reuse eligible Rust build artifacts.
 
 [Project on GitHub](https://tenkayro.de/github/Portflow) · [sasenbert](https://tenkayro.de)
 

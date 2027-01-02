@@ -32,7 +32,6 @@ async function main() {
         [
           "cargo",
           "test",
-          "--release",
           "--manifest-path",
           "src-tauri/Cargo.toml",
           "verify_release_asset",

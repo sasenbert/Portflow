@@ -28,5 +28,6 @@ tauri = { version = "2", features = ["test"] }
 
 [profile.release]
 strip = true
+incremental = true
 
 
