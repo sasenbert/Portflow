@@ -3,9 +3,11 @@ mod access;
 mod alerts;
 mod capture;
 mod diagnostics;
+mod health;
 mod instance;
 mod locale;
 mod monitor;
+mod preferences;
 mod project;
 mod services;
 mod storage;
@@ -29,10 +31,13 @@ fn main() {
     updates::migrate_cache(&data);
     let diagnostics = diagnostics::Diagnostics::new(&data.root);
     let notifications = tray::Notifications::load(&data);
+    let monitor_preferences = preferences::MonitorPreferences::load(&data.root);
     let app = tauri::Builder::default()
         .manage(data)
         .manage(access::Action::default())
         .manage(notifications)
+        .manage(monitor_preferences)
+        .manage(health::Jobs::default())
         .manage(alerts::ReadState::default())
         .manage(diagnostics)
         .plugin(tauri_plugin_notification::init())
@@ -46,6 +51,12 @@ fn main() {
             storage::data_folder,
             storage::open_data_folder,
             alerts::read_alerts,
+            preferences::monitor_preferences,
+            preferences::save_monitor_preferences,
+            health::health_check,
+            health::test_connection,
+            health::open_network_settings,
+            health::dns::clear_dns_cache,
             diagnostics::diagnostics_status,
             diagnostics::start_diagnostics,
             diagnostics::stop_diagnostics,

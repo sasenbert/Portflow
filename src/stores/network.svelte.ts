@@ -11,7 +11,7 @@ export const network = $state({
   readAlertThrough: 0,
 })
 export function readAlerts() {
-  const through = network.alerts[0]?.id ?? 0
+  const through = network.alerts.find((alert) => alert.attention)?.id ?? 0
   if (through <= network.readAlertThrough) return
   network.readAlertThrough = through
   void invoke("read_alerts", { through }).catch(() => {})

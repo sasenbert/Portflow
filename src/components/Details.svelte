@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t, count, locale } from "../locales"
+  import { t, count } from "../locales"
+  import Activity from "./Activity.svelte"
   import AdminAccess from "./AdminAccess.svelte"
   import { incoming, outgoing } from "../graph/streams"
   import Updates from "./Updates.svelte"
@@ -7,7 +8,7 @@
   import { X, ArrowDownLeft, ArrowUpRight } from "@lucide/svelte"
   import { network } from "../stores/network.svelte"
   import { related, protocol, endpoint, totals, rate } from "../utils/network"
-  import type { Selection } from "../types"
+  import type { Row, Selection } from "../types"
   import { project, displayVersion } from "../config/project"
   import { invoke } from "@tauri-apps/api/core"
   let linkError = $state(false)
@@ -33,7 +34,9 @@
     selection,
     close,
     select,
-  }: { selection: Selection; close: () => void; select: (s: Selection) => void } = $props()
+    watchSettings,
+    testSocket,
+  }: { selection: Selection; close: () => void; select: (s: Selection) => void; watchSettings: () => void; testSocket: (row: Row) => void } = $props()
   let dialog: HTMLDialogElement
   onMount(() => {
     dialog.showModal()
@@ -50,7 +53,6 @@
     (frame?.rows ?? []).filter((r) => (socket ? related(socket, r) : !name || r.name === name)),
   )
   let sum = $derived(totals(rows))
-  const alertTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" })
 </script>
 
 <dialog
@@ -98,16 +100,7 @@
     </p>
     <p>{t.details.tray}</p>
   {:else if selection.kind === "alerts"}
-    <h2>{t.common.alerts}</h2>
-    <p>{t.details.history}</p>
-    {#each network.alerts as alert (alert.id)}
-      <div class="item">
-        {alert.message}
-        <small>{alertTime.format(alert.atMs)}</small>
-      </div>
-    {:else}<p>
-        {t.details.noAlerts}
-      </p>{/each}
+    <Activity settings={watchSettings} />
   {:else}
     <h2>{name ?? t.common.pc}</h2>
     {#if socket}<p>
@@ -116,6 +109,11 @@
       </p>
       <p>{t.common.local} · {endpoint(socket.local, socket.port)}</p>
       {#if socket.peer}<p>{t.common.remote} · {endpoint(socket.peer, socket.remote)}</p>{/if}
+      {#if !socket.udp}
+        <button type="button" class="rounded-md border border-zinc-700 px-3 py-1.5 text-zinc-200 hover:bg-zinc-800" onclick={() => socket && testSocket(socket)}>
+          {t.details.testSocket}
+        </button>
+      {/if}
     {:else}<p>
         {count(t.common.openCount, sum.ports)} · {count(t.common.connectionsCount, sum.connections)}
       </p>{/if}

@@ -3,6 +3,7 @@ use crate::{
     capture::{self, Flow},
     diagnostics::{Diagnostics, Sample},
     locale::TEXT,
+    preferences::MonitorPreferences,
     services,
     traffic::Meter,
     tray::Notifications,
@@ -73,8 +74,10 @@ pub struct Visibility {
 pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
     let mut alerts = Alerts::default();
     let mut history = VecDeque::new();
+    let mut important = VecDeque::new();
     let mut alert_id = 0;
     let diagnostics = app.state::<Diagnostics>();
+    let preferences = app.state::<MonitorPreferences>();
     let mut meter = None;
     while !stop.load(Ordering::Relaxed) {
         let visible = !app
@@ -85,37 +88,48 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
         }
         let captured = Instant::now();
         let recording = diagnostics.active();
+        let settings = preferences.get();
         let snapshot = capture::snapshot();
         let at_ms = unix_ms();
         let mut messages = vec![];
         if let Ok(rows) = &snapshot {
-            messages = alerts.update(rows);
-            if let Some(first) = messages.first() {
-                let body = if messages.len() > 1 {
+            let changes = alerts.update(rows, &settings.watched_ports);
+            let mut notices = changes.iter().filter(|change| change.attention);
+            if app.state::<Notifications>().0.load(Ordering::Relaxed)
+                && let Some(first) = notices.next()
+            {
+                let additional = notices.count();
+                let body = if additional > 0 {
                     TEXT.more
-                        .replace("{first}", first)
-                        .replace("{count}", &(messages.len() - 1).to_string())
+                        .replace("{first}", &first.message)
+                        .replace("{count}", &additional.to_string())
                 } else {
-                    first.clone()
+                    first.message.clone()
                 };
-                if app.state::<Notifications>().0.load(Ordering::Relaxed) {
-                    let _ = app
-                        .notification()
-                        .builder()
-                        .title(crate::project::PRODUCT)
-                        .body(body)
-                        .show();
+                let _ = app
+                    .notification()
+                    .builder()
+                    .title(crate::project::PRODUCT)
+                    .body(body)
+                    .show();
+            }
+            for change in changes {
+                alert_id += 1;
+                let queue = if change.attention {
+                    &mut important
+                } else {
+                    &mut history
+                };
+                if recording {
+                    messages.push(change.message.clone());
                 }
-                alert_id += messages.len() as u64;
-                let keep = messages.len().min(50);
-                for (offset, message) in messages.iter().rev().take(keep).enumerate().rev() {
-                    history.push_front(Notice {
-                        id: alert_id - offset as u64,
-                        at_ms,
-                        message: message.clone(),
-                    });
-                }
-                history.truncate(50);
+                queue.push_front(Notice {
+                    id: alert_id,
+                    at_ms,
+                    message: change.message,
+                    attention: change.attention,
+                });
+                queue.truncate(50);
             }
         }
         if visible || recording {
@@ -165,18 +179,24 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
                 );
             }
             if visible {
+                let mut alerts: Vec<_> = important.iter().chain(&history).cloned().collect();
+                alerts.sort_unstable_by_key(|notice| std::cmp::Reverse(notice.id));
                 let _ = app.emit(
                     "network",
                     Frame {
                         rows,
                         live,
-                        alerts: history.iter().cloned().collect(),
+                        alerts,
                         read_alert_through: app.state::<ReadState>().0.load(Ordering::Relaxed),
                         error,
                     },
                 );
             }
         }
-        thread::park_timeout(Duration::from_secs(if visible { 1 } else { 5 }));
+        thread::park_timeout(if visible {
+            settings.sampling.interval()
+        } else {
+            Duration::from_secs(5)
+        });
     }
 }

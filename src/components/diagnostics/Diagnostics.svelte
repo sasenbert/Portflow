@@ -14,6 +14,11 @@
   let error = $state("")
   onMount(watchDiagnostics)
 
+  export function show() {
+    error = ""
+    dialog.showModal()
+  }
+
   async function changeRecording(start: boolean) {
     busy = true
     error = ""
@@ -31,7 +36,7 @@
   size="icon"
   class={active ? "text-red-400!" : ""}
   title={active ? labels.recording : report ? labels.viewReport : labels.title}
-  onclick={() => { error = ""; dialog.showModal() }}
+  onclick={show}
 >
   {#if active}<Radio size={17} />{:else}<ClipboardList size={17} />{/if}
 </Button>

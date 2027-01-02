@@ -1,5 +1,6 @@
 mod processes;
 mod tables;
+pub(crate) mod tcp_states;
 pub use processes::names;
 use serde::Serialize;
 use std::net::IpAddr;

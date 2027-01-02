@@ -10,7 +10,7 @@ export type Row = {
   down: number
   up: number
 }
-export type Alert = { id: number; atMs: number; message: string }
+export type Alert = { id: number; atMs: number; message: string; attention: boolean }
 export type Frame = {
   rows: Row[]
   alerts: Alert[]
