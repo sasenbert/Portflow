@@ -106,6 +106,32 @@ impl Drop for Meter {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        io::{Read, Write},
+        net::{SocketAddr, TcpListener, TcpStream, UdpSocket},
+    };
+
+    fn udp_transfer(address: &str) -> (SocketAddr, SocketAddr) {
+        let sender = UdpSocket::bind(address).unwrap();
+        let receiver = UdpSocket::bind(address).unwrap();
+        let target = receiver.local_addr().unwrap();
+        for _ in 0..4 {
+            sender.send_to(&[0; 512], target).unwrap();
+            receiver.recv_from(&mut [0; 512]).unwrap();
+        }
+        (sender.local_addr().unwrap(), target)
+    }
+
+    fn tcp_transfer(address: &str) -> (SocketAddr, SocketAddr) {
+        let listener = TcpListener::bind(address).unwrap();
+        let mut sender = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        sender.set_nodelay(true).unwrap();
+        let (mut receiver, source) = listener.accept().unwrap();
+        sender.write_all(&[0; 2048]).unwrap();
+        receiver.read_exact(&mut [0; 2048]).unwrap();
+        (source, receiver.local_addr().unwrap())
+    }
+
     #[test]
     #[ignore = "Requires an elevated terminal"]
     fn udp_etw_loopback() {
@@ -121,25 +147,39 @@ mod tests {
             .expect("create test-owned stale session");
         let mut meter = super::Meter::with_name(Ok(Some(name)));
         assert!(meter.live(), "ETW failed to start: {:?}", meter.error());
-        let sender = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-        let receiver = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-        let target = receiver.local_addr().unwrap();
-        let port = sender.local_addr().unwrap().port();
-        for _ in 0..4 {
-            sender.send_to(&[0; 512], target).unwrap();
-            receiver.recv_from(&mut [0; 512]).unwrap();
-        }
+        let udp4 = udp_transfer("127.0.0.1:0");
+        let udp6 = udp_transfer("[::1]:0");
+        let tcp4 = tcp_transfer("127.0.0.1:0");
+        let tcp6 = tcp_transfer("[::1]:0");
         std::thread::sleep(std::time::Duration::from_secs(3));
         let sample = meter.sample();
-        assert!(sample.iter().any(|(f, r)| f.udp
-            && f.pid == std::process::id()
-            && f.port == port
-            && f.remote == target.port()
-            && r[1] > 0));
-        assert!(sample.iter().any(|(f, r)| f.udp
-            && f.pid == std::process::id()
-            && f.port == target.port()
-            && f.remote == port
-            && r[0] > 0));
+        let measurements = [
+            ("UDP/IPv4", true, udp4),
+            ("UDP/IPv6", true, udp6),
+            ("TCP/IPv4", false, tcp4),
+            ("TCP/IPv6", false, tcp6),
+        ]
+        .map(|(protocol, udp, (sender, receiver))| {
+            let rate = |local: SocketAddr, peer: SocketAddr, direction: usize| {
+                sample
+                    .get(&crate::capture::Flow {
+                        pid: std::process::id(),
+                        udp,
+                        local: local.ip(),
+                        port: local.port(),
+                        peer: Some(peer.ip()),
+                        remote: peer.port(),
+                    })
+                    .map_or(0, |rates| rates[direction])
+            };
+            let sent = rate(sender, receiver, 1);
+            let received = rate(receiver, sender, 0);
+            println!("{protocol} ETW loopback: sent {sent} B/s, received {received} B/s");
+            (protocol, sent, received)
+        });
+        for (protocol, sent, received) in measurements {
+            assert!(sent > 0, "missing {protocol} send rate");
+            assert_eq!(sent, received, "mismatched {protocol} receive rate");
+        }
     }
 }

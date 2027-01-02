@@ -1,10 +1,16 @@
 use super::{Counters, decode};
-use ferrisetw::{native::EvntraceNativeError, provider::Provider, trace::*};
+use ferrisetw::{
+    native::EvntraceNativeError,
+    provider::{Provider, ProviderBuilder, kernel_providers::TCP_IP_PROVIDER},
+    trace::*,
+};
 use std::{
     io,
     thread::{self, JoinHandle},
 };
 use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+
+const UDP_IP_GUID: u128 = 0xbf3a50c5_a9c9_4988_a005_2df0b7c80f80;
 
 pub fn session_name() -> io::Result<String> {
     let mut session = 0;
@@ -16,27 +22,26 @@ pub fn session_name() -> io::Result<String> {
 }
 
 pub struct Session {
-    trace: UserTrace,
+    trace: KernelTrace,
     consumer: JoinHandle<Result<(), TraceError>>,
 }
 
 impl Session {
     pub fn start(name: &str, counts: Counters) -> Result<Self, String> {
         let start = || {
-            let counts = counts.clone();
-            let network = Provider::by_guid(0x7dd42a49_5329_4832_8dfd_43d979153a88)
-                .add_callback(move |record, locator| {
-                    if let Some((flow, index, bytes)) = decode::event(record, locator) {
-                        let mut map = counts.lock().unwrap();
-                        if map.len() < 65536 || map.contains_key(&flow) {
-                            map.entry(flow).or_default()[index] += u64::from(bytes);
-                        }
-                    }
-                })
-                .build();
-            UserTrace::new()
+            // The TCP/IP kernel flag enables both TCP and UDP event classes.
+            KernelTrace::new()
                 .named(name.to_owned())
-                .enable(network)
+                .enable(with_counters(
+                    Provider::kernel(&TCP_IP_PROVIDER),
+                    counts.clone(),
+                    false,
+                ))
+                .enable(with_counters(
+                    Provider::by_guid(UDP_IP_GUID),
+                    counts.clone(),
+                    true,
+                ))
                 .start()
         };
 
@@ -53,7 +58,7 @@ impl Session {
 
         let consumer = thread::Builder::new()
             .name("portflow-etw".into())
-            .spawn(move || UserTrace::process_from_handle(handle))
+            .spawn(move || KernelTrace::process_from_handle(handle))
             .map_err(|error| error.to_string())?;
         Ok(Self { trace, consumer })
     }
@@ -72,4 +77,17 @@ impl Session {
         }
         closed.map(|_| ()).map_err(|error| error.to_string())
     }
+}
+
+fn with_counters(builder: ProviderBuilder, counts: Counters, udp: bool) -> Provider {
+    builder
+        .add_callback(move |record, locator| {
+            if let Some((flow, index, bytes)) = decode::event(record, locator, udp) {
+                let mut map = counts.lock().unwrap();
+                if map.len() < 65536 || map.contains_key(&flow) {
+                    map.entry(flow).or_default()[index] += u64::from(bytes);
+                }
+            }
+        })
+        .build()
 }
