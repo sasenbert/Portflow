@@ -13,6 +13,7 @@ pub struct Native {
     pub startup: String,
     pub pid: String,
     pub more: String,
+    pub etw_processing_ended: String,
 }
 #[derive(Deserialize)]
 struct Dictionary {

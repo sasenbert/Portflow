@@ -94,6 +94,10 @@
     <p>
       {t.details.trafficHelp}
     </p>
+    {#if frame?.trafficError}
+      <p class="text-amber-300">{t.details.etwRetry}</p>
+      <p class="font-mono text-xs">{frame.trafficError}</p>
+    {/if}
     <h3>{t.details.services}</h3>
     <p>
       {t.details.servicesHelp}

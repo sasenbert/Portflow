@@ -145,7 +145,8 @@
     "activityHelp": "Recent openings and closures of TCP listeners and UDP bindings. Apps often change ports during normal use.",
     "noActivity": "No port activity in this session.",
     "manageWatches": "Manage watched ports",
-    "testSocket": "Open TCP connection test"
+    "testSocket": "Open TCP connection test",
+    "etwRetry": "ETW is unavailable. Portflow retries while the window is open."
   },
   "access": {
     "limited": "Live traffic needs administrator access",
@@ -192,7 +193,8 @@
     "more": "{first} (+{count})",
     "watched_open": "Watched {protocol} port {port} is now bound",
     "watched_closed": "Watched {protocol} port {port} is no longer bound",
-    "closed_port": "Local {protocol} port {port} is no longer bound"
+    "closed_port": "Local {protocol} port {port} is no longer bound",
+    "etw_processing_ended": "The ETW event consumer stopped."
   },
   "installer": {
     "portflowAdminCaption": "Ask for administrator access at startup",

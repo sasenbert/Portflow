@@ -17,6 +17,7 @@ export type Frame = {
   readAlertThrough: number
   error: boolean
   live: boolean
+  trafficError?: string | null
 }
 export type Selection =
   { kind: "app"; name: string } | { kind: "socket"; row: Row } | { kind: "about" | "alerts" | "pc" }

@@ -51,6 +51,7 @@ pub(crate) struct Sample<'a> {
     pub window_visible: bool,
     pub capture_error: Option<&'a str>,
     pub traffic_available: bool,
+    pub traffic_error: Option<&'a str>,
     pub rows: &'a [Row],
     pub alerts: &'a [String],
 }

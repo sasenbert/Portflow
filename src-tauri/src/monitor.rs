@@ -34,6 +34,7 @@ pub(crate) struct Row {
 struct Frame {
     rows: Vec<Row>,
     live: bool,
+    traffic_error: Option<String>,
     alerts: Vec<Notice>,
     read_alert_through: u64,
     error: bool,
@@ -146,10 +147,11 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
                 .into_iter()
                 .map(|f| (f, [0, 0]))
                 .collect();
-            let live = meter.as_ref().is_some_and(|meter| meter.trace.is_some());
             if let Some(meter) = &mut meter {
                 flows.extend(meter.sample());
             }
+            let live = meter.as_ref().is_some_and(Meter::live);
+            let traffic_error = meter.as_ref().and_then(Meter::error);
             let rows: Vec<_> = flows
                 .into_iter()
                 .map(|(flow, [down, up])| Row {
@@ -173,6 +175,7 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
                         window_visible: visible,
                         capture_error: capture_error.as_deref(),
                         traffic_available: live,
+                        traffic_error,
                         rows: &rows,
                         alerts: &messages,
                     },
@@ -186,6 +189,7 @@ pub fn run(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
                     Frame {
                         rows,
                         live,
+                        traffic_error: traffic_error.map(str::to_owned),
                         alerts,
                         read_alert_through: app.state::<ReadState>().0.load(Ordering::Relaxed),
                         error,

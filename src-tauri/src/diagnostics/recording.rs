@@ -155,6 +155,7 @@ mod tests {
             window_visible: false,
             capture_error: Some("Access denied"),
             traffic_available: false,
+            traffic_error: Some("ETW session already exists"),
             rows: &[],
             alerts: &alerts,
         };
@@ -176,6 +177,7 @@ mod tests {
         assert_eq!(lines.len(), 3);
         assert_eq!(lines[0]["schema"], 1);
         assert_eq!(lines[1]["alerts"][0], "New TCP port 8080");
+        assert_eq!(lines[1]["traffic_error"], "ETW session already exists");
         assert_eq!(lines[2]["capture_errors"], 1);
         assert_eq!(lines[2]["traffic_samples"], 0);
         assert_eq!(report.bytes, log.len() as u64);
