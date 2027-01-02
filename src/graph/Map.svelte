@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Lenis from "lenis"
+  import "lenis/dist/lenis.css"
   import { t, count, format } from "../locales"
   import {
     Monitor,
@@ -40,7 +42,8 @@
   })
   const items = $derived(order(apps))
 
-  let field: HTMLDivElement, canvas: HTMLDivElement
+  let field: HTMLDivElement, content: HTMLDivElement, canvas: HTMLDivElement
+  let scroller: Lenis | undefined
   let particles = $state.raw<Awaited<ReturnType<typeof createParticles>>>()
   const motion = matchMedia("(prefers-reduced-motion: reduce)")
   let reduce = $state(motion.matches)
@@ -50,6 +53,7 @@
     () => active,
   )
   const graph = $derived(layout(items, width, height, scroll, positions()))
+  const canScroll = $derived(graph.size > height)
   const duration = $derived(active ? 240 : 0)
   $effect(() => {
     const change = () => (reduce = motion.matches)
@@ -57,9 +61,28 @@
     return () => motion.removeEventListener("change", change)
   })
   $effect(() => {
+    if (reduce || network.hidden || !canScroll) return
+    const lenis = new Lenis({
+      wrapper: field,
+      content,
+      autoRaf: true,
+      lerp: 0.14,
+      // The graph animates its height as nodes enter or leave.
+      autoResize: false,
+      naiveDimensions: true,
+    })
+    lenis.on("scroll", ({ actualScroll }) => (scroll = actualScroll))
+    scroller = lenis
+    return () => {
+      lenis.destroy()
+      scroller = undefined
+    }
+  })
+  $effect(() => {
     void filterKey
     void onlyActive
-    field.scrollTop = 0
+    if (scroller) scroller.scrollTo(0, { immediate: true })
+    else field.scrollTop = 0
   })
   $effect(() => {
     if (!live || reduce) return
@@ -126,7 +149,7 @@
   bind:clientHeight={height}
   onscroll={() => (scroll = field.scrollTop)}
 >
-  <div style:height={graph.size + "px"}>
+  <div bind:this={content} style:height={graph.size + "px"}>
     <div class="viewport" style:height={height + "px"}>
       <svg class="absolute inset-0 size-full" aria-hidden="true">
         {#each graph.nodes as node (node.app.name)}
@@ -249,7 +272,7 @@
 <footer>
   <span class="flex items-center gap-2">
     {t.dashboard.apps} · {apps.length}
-    {#if graph.size > height}<span class="text-zinc-500 ml-2">{t.dashboard.scroll}</span>{/if}
+    {#if canScroll}<span class="text-zinc-500 ml-2">{t.dashboard.scroll}</span>{/if}
   </span>
   {#if live}
     <span class="flex gap-5" title={t.dashboard.flowHelp}>
