@@ -12,6 +12,7 @@
 !/scripts/
 /scripts/*
 !/scripts/build/
+!/scripts/dev/
 !/scripts/release/
 !/src-tauri/
 

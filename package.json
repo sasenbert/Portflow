@@ -9,6 +9,7 @@
   "type": "module",
   "scripts": {
     "start": "tauri dev",
+    "start:admin": "bun scripts/dev/start-admin.ts",
     "dev": "vite",
     "build": "bun scripts/build/frontend.ts",
     "release": "bun scripts/release/index.ts",

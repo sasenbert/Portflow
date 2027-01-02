@@ -32,6 +32,8 @@ bun install --frozen-lockfile
 bun run start
 ```
 
+Use `bun run start:admin` for live ETW traffic in development. Confirm the Windows UAC prompt to open an elevated dev console. Exit that console with `Ctrl+C`. If another Portflow instance is running, quit it from the tray first.
+
 While `bun run start` is running, Vite updates the UI and Tauri reloads Rust changes through Cargo. Cargo can reuse an existing debug build on the next launch. Keep `src-tauri/target` between builds to retain that cache. `bun run build` keeps the existing `dist` directory when Vite generates identical files.
 
 Run `bun run check` for type checks, Clippy and tests. Use `bun run build:setup` to build an installer without publishing. For a fork, set `userId` and `repository` in `src-tauri/github.json` and replace the updater public key in `src-tauri/tauri.conf.json`. Run `gh api user --jq .id` to find your numeric GitHub ID. If you rename your account, update your Git remote. The ID stays the same.
